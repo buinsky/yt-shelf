@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "description": "__MSG_extDescription__",
-  "version": "0.6.1",
-  "default_locale": "ru",
+  "version": "0.7.0",
+  "default_locale": "en",
   "browser_specific_settings": {
     "gecko": {
       "id": "{51ad9ccc-cc36-4b3b-ad77-b1dbf9c095b6}",

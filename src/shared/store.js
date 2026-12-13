@@ -156,8 +156,8 @@
     return s;
   }
   function allTags(db, v) { const s = inheritedTags(db, v); for (const t of v.tags || []) if (db.tags[t]) s.add(t); return s; }
-  // дата для сортировки и «N назад»: точная, иначе приблизительная, иначе дата добавления
-  const videoDate = v => v.publishedExact || v.publishedApprox || (v.addedAt || '').slice(0, 10);
+  // дата публикации для сортировки и «N назад»: точная, иначе приблизительная; неизвестна — '' (у Shorts с вкладки канала даты нет, 13.12.2026)
+  const videoDate = v => v.publishedExact || v.publishedApprox || '';
   function orderedSources(db) {
     const order = (db.meta && db.meta.sourceOrder) || [];
     const all = Object.values(db.sources);
@@ -325,8 +325,8 @@
   }
 
   /* ---------- слияние загруженного ---------- */
-  // spec — источник {kind: channel|playlist|videos, name, channelId, handle, playlistId, url};
-  // videos — [{id, title, channelName, channelId, channelHandle, durationText, viewsText, publishedText, publishedExact, progress, order}];
+  // spec — источник {kind: channel|playlist|videos, name, channelId, handle, playlistId, url, tabs};
+  // videos — [{id, title, channelName, channelId, channelHandle, durationText, viewsText, publishedText, publishedExact, progress, order, type}];
   // tags — теги источника, а при ownTags — свои теги каждого видео (одиночные видео).
   // revive — вернуть с полки удалённые (видео, добавленное по ссылке явно); keepSources — видео, уже лежащее на полке, не заносить в этот источник
   function mergeCollected(db, spec, videos, { tags = [], ownTags = false, revive = false, keepSources = false } = {}) {
@@ -340,6 +340,8 @@
     if (spec.name && !src.renamed && src.kind !== 'videos') src.name = spec.name;
     if (!src.name) src.name = spec.name || '';
     for (const k of ['channelId', 'handle', 'playlistId', 'url']) if (spec[k] && !src[k]) src[k] = spec[k];
+    // канал: какие вкладки загружать (videos, shorts, streams); нет поля — только «Видео»
+    if (spec.kind === 'channel' && Array.isArray(spec.tabs) && spec.tabs.length) src.tabs = [...spec.tabs];
     if (!ownTags) for (const t of tags) if (db.tags[t] && !src.tags.includes(t)) src.tags.push(t);
     if (src.kind !== 'videos') src.importedAt = at;
     set['s:' + src.id] = src;
@@ -364,6 +366,8 @@
       const v = old ? clone(old) : { id: nv.id, title: '', sources: [], tags: [], inbox: true, progress: null, progressSource: null, progressAt: null, addedAt: at, note: '' };
       if (nv.title) v.title = nv.title;
       for (const k of ['channelName', 'channelId', 'channelHandle', 'viewsText']) if (nv[k]) v[k] = nv[k];
+      // short — Shorts, live — трансляция; обычное видео поля не имеет. Карточка без отметки отметку не снимает
+      if (nv.type === 'short' || nv.type === 'live') v.type = nv.type;
       if (!v.channelName && spec.kind === 'channel') v.channelName = src.name;
       if (!v.channelId && spec.kind === 'channel' && src.channelId) v.channelId = src.channelId;
       if (nv.durationText) { v.durationText = nv.durationText; v.durationSec = U().durationSec(nv.durationText); }

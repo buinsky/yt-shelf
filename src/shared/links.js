@@ -28,7 +28,8 @@
     let m;
     const v = u.searchParams.get('v');
     if (path === '/watch' && v && VID.test(v)) return video(v);
-    if ((m = /^\/shorts\/([\w-]{11})/.exec(path))) return { kind: 'shorts', id: m[1], key: 's:' + m[1], url: `${BASE}/shorts/${m[1]}` };
+    // Shorts — то же видео (ключ тот же, что у watch?v=), с отметкой type и своей ссылкой (13.12.2026)
+    if ((m = /^\/shorts\/([\w-]{11})/.exec(path))) return { ...video(m[1]), type: 'short', url: `${BASE}/shorts/${m[1]}` };
     if ((m = /^\/(?:live|embed)\/([\w-]{11})/.exec(path))) return video(m[1]);
     const list = u.searchParams.get('list');
     if (path === '/playlist' && list) return playlist(list);
@@ -40,6 +41,12 @@
     if (c) { c.tab = (m[m.length - 1] || '').replace(/^\//, ''); return c; }
     return null;
   }
+
+  // вкладки канала, с которых можно загружать: «Видео», «Shorts», «Трансляции» (13.12.2026)
+  const TABS = ['videos', 'shorts', 'streams'];
+  const tabUrl = (url, tab) => String(url || '').replace(/\/(videos|shorts|streams)\/?$/, '') + '/' + (TABS.includes(tab) ? tab : 'videos');
+  // ссылка на видео: Shorts открывается в своём плеере
+  const videoUrl = (id, type) => (type === 'short' ? `${BASE}/shorts/${id}` : `${BASE}/watch?v=${id}`);
 
   // текст со ссылками → {items: [...без повторов], bad: строк без ссылок YouTube}
   function parse(text) {
@@ -61,5 +68,5 @@
     return { items, bad };
   }
 
-  YTS.links = { classify, parse, video, playlist, channel };
+  YTS.links = { classify, parse, video, playlist, channel, TABS, tabUrl, videoUrl };
 })(globalThis);

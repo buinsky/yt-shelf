@@ -29,16 +29,36 @@ function updateJob(jobId, patch) {
   });
 }
 
+// вкладки канала для загрузки (13.12.2026: «Видео», «Shorts», «Трансляции»):
+// tabs — выбраны в окне кнопки (и запоминаются у источника); tab — ссылка вела на вкладку Shorts или «Трансляции» (добавляется к запомненным);
+// иначе — запомненные у источника, по умолчанию только «Видео». Ответ: {load, save} (save null — у источника не менять)
+function channelTabs(db, it) {
+  const known = arr => links.TABS.filter(x => (arr || []).includes(x));
+  const src = store.findSource(db, { kind: 'channel', channelId: it.channelId, handle: it.handle });
+  const saved = known(src && src.tabs).length ? known(src.tabs) : ['videos'];
+  if (known(it.tabs).length) return { load: known(it.tabs), save: known(it.tabs) };
+  if (it.tab === 'shorts' || it.tab === 'streams') return { load: [it.tab], save: known([...saved, it.tab]) };
+  return { load: saved, save: null };
+}
+const tabName = tab => (tab === 'shorts' ? t('typeShorts') : tab === 'streams' ? t('typeLive') : '');
 async function addJobs({ items = [], tags = [] }) {
   await store.init();
+  const db = await store.loadAll();
   const q = await withQueue(async q => {
     if (!q || !q.jobs.some(j => j.state === 'wait' || j.state === 'run')) q = { id: util.uid('q'), jobs: [], createdAt: util.now(), finishedAt: null };
-    const add = items.filter(it => it && ['video', 'channel', 'playlist'].includes(it.kind)).map(it => ({
-      id: util.uid('j'), kind: it.kind, url: it.url, ref: it.id, handle: it.handle || null, channelId: it.channelId || null,
-      playlistId: it.playlistId || null, name: it.name || it.id, tabId: it.tabId ?? null, tags: [...tags], state: 'wait', found: 0,
-      // видео, открытое во вкладке: данные уже взяты с его страницы (окно кнопки)
-      page: it.kind === 'video' && it.page && it.page.title ? it.page : null,
-    }));
+    const add = items.filter(it => it && ['video', 'channel', 'playlist'].includes(it.kind)).flatMap(it => {
+      const job = {
+        id: util.uid('j'), kind: it.kind, url: it.url, ref: it.id, handle: it.handle || null, channelId: it.channelId || null,
+        playlistId: it.playlistId || null, name: it.name || it.id, tabId: it.tabId ?? null, tags: [...tags], state: 'wait', found: 0,
+        // видео, открытое во вкладке: данные уже взяты с его страницы (окно кнопки); type — Shorts
+        page: it.kind === 'video' && it.page && it.page.title ? it.page : null, type: it.kind === 'video' && it.type === 'short' ? 'short' : null,
+      };
+      if (it.kind !== 'channel') return [job];
+      // канал — задача на каждую вкладку: «Danil Gryzlov», «Danil Gryzlov · Shorts», …
+      const { load, save } = channelTabs(db, it);
+      return load.map((tab, i) => ({ ...job, id: i ? util.uid('j') : job.id, tab, saveTabs: save, url: links.tabUrl(it.url, tab),
+        name: tabName(tab) ? job.name + ' · ' + tabName(tab) : job.name }));
+    });
     // видео — вперёд ожидающих каналов: они добавляются сразу
     const vids = add.filter(j => j.kind === 'video'), rest = add.filter(j => j.kind !== 'video');
     const firstWait = q.jobs.findIndex(j => j.state === 'wait' && j.kind !== 'video');
@@ -142,6 +162,7 @@ async function runVideo(job) {
     id: job.ref, title: d.title, channelName: d.channelName, channelId: d.channelId, channelHandle: d.channelHandle,
     durationText: d.lengthSeconds ? util.durationText(d.lengthSeconds) : '',
     viewsText: d.viewsText || util.viewsText(d.viewCount), publishedExact: d.publishDate || null, publishedText: d.publishedText || null,
+    ...(job.type === 'short' ? { type: 'short' } : {}),
   };
   // теги одиночного видео — его собственные; уже лежащее на полке видео в «Отдельные видео» не переносится
   const { set, remove, stats } = store.mergeCollected(db, { kind: 'videos', name: t('sourceSingles') }, [v], { tags: job.tags, ownTags: true, revive: true, keepSources: true });
@@ -227,6 +248,8 @@ browser.tabs.onRemoved.addListener(tabId => {
   for (const [id, w] of waiters) if (w.tabId === tabId) { waiters.delete(id); w.reject(new Error(t('errTabClosed'))); }
 });
 
+// «как на канале»: сначала «Видео», потом Shorts, потом трансляции
+const TAB_ORDER = { shorts: 100000, streams: 200000 };
 async function runCollect(job) {
   let tabId = job.tabId, own = false;
   if (tabId != null) {
@@ -235,7 +258,7 @@ async function runCollect(job) {
     if (!tab) tabId = null;
     else {
       const c = links.classify(tab.url || '');
-      const onPlace = sameTarget(c, job) && (job.kind !== 'channel' || c.tab === 'videos');
+      const onPlace = sameTarget(c, job) && (job.kind !== 'channel' || c.tab === (job.tab || 'videos'));
       if (!onPlace) { await browser.tabs.update(tabId, { url: job.url }); await waitComplete(tabId); }
     }
   }
@@ -254,11 +277,18 @@ async function runCollect(job) {
     const db = await store.loadAll();
     const spec = job.kind === 'channel'
       ? { kind: 'channel', name: (info.kind === 'channel' && info.title) || job.name, channelId: info.channelId || job.channelId,
-          handle: info.handle || job.handle, url: info.handle ? 'https://www.youtube.com/' + info.handle : job.url.replace(/\/videos$/, '') }
+          handle: info.handle || job.handle, url: info.handle ? 'https://www.youtube.com/' + info.handle : job.url.replace(/\/(videos|shorts|streams)$/, ''),
+          ...(job.saveTabs ? { tabs: job.saveTabs } : {}) }
       : { kind: 'playlist', name: (info.kind === 'playlist' && info.title) || job.name, playlistId: job.playlistId || job.ref, url: job.url };
-    const { set, remove, stats } = store.mergeCollected(db, spec, msg.videos || [], { tags: job.tags });
+    // вкладки канала: Shorts и трансляции — с отметкой type; места — после «Видео» (у источника канала одно место на видео: v.orders)
+    let videos = msg.videos || [];
+    if (job.tab === 'shorts' || job.tab === 'streams') {
+      const base = job.tab === 'shorts' ? TAB_ORDER.shorts : TAB_ORDER.streams, type = job.tab === 'shorts' ? 'short' : 'live';
+      videos = videos.map(v => ({ ...v, type, order: v.order != null ? base + v.order : v.order }));
+    }
+    const { set, remove, stats } = store.mergeCollected(db, spec, videos, { tags: job.tags });
     await store.apply({ set, remove });
-    return { state: msg.stopped ? 'stopped' : 'done', found: stats.found, fresh: stats.fresh, updated: stats.updated, skipped: stats.skipped, name: spec.name };
+    return { state: msg.stopped ? 'stopped' : 'done', found: stats.found, fresh: stats.fresh, updated: stats.updated, skipped: stats.skipped, name: tabName(job.tab) ? spec.name + ' · ' + tabName(job.tab) : spec.name };
   } finally {
     if (own) browser.tabs.remove(tabId).catch(() => {});
   }

@@ -22,6 +22,10 @@
   // текст в кавычках: «Перейти на канал "Имя"» → Имя
   const quoted = s => { const m = /["«“]([^"»”]+)["»”]/.exec(s || ''); return m ? m[1].trim() : ''; };
   const pathHandle = s => { const m = /\/(@[^/?#]+)/.exec(s || ''); if (!m) return null; try { return decodeURIComponent(m[1]); } catch { return m[1]; } };
+  // «3 нед. назад», «Трансляция закончилась 2 days ago» — относительная дата (на языках, которые понимает util.relToDays)
+  const isRel = s => !!s && YTS.util.relToDays(s) != null;
+  // «1,1 тыс. просмотров» → «1,1 тыс.»: слово «просмотров» на любом языке полка допишет сама (util.viewsLabel)
+  const viewsOnly = s => String(s || '').replace(/\s+[^\d\s.,]{3,}$/u, '').trim();
 
   /* ---------- одна карточка ---------- */
   // новый формат: lockupViewModel (сетка канала, плейлист, колонка рядом с плеером, главная)
@@ -36,12 +40,18 @@
     // строки метаданных: [канал] / [канал, «и …», просмотры, дата] / [просмотры, дата]
     const parts = [];
     for (const row of arr(get(md, 'metadata', 'contentMetadataViewModel', 'metadataRows'))) for (const p of arr(row && row.metadataParts)) parts.push(p);
+    // дата: англоязычный YouTube пишет коротко («1mo ago»), полностью — в подписи для экранного диктора («1 month ago», 13.12.2026)
+    const when = p => get(p, 'accessibilityLabel') || text(p.text);
     let vi = parts.findIndex(p => /PLAY_ARROW/.test(get(p, 'leadingIcon', 'name') || '') || /просмотр|view/i.test(get(p, 'accessibilityLabel') || ''));
-    if (vi < 0 && parts.length >= 2 && /назад|ago/i.test(text(parts[parts.length - 1].text))) vi = parts.length - 2;
+    if (vi < 0 && parts.length >= 2 && isRel(when(parts[parts.length - 1]))) vi = parts.length - 2;
     if (vi >= 0) {
       v.viewsText = text(parts[vi].text);
-      if (parts[vi + 1]) v.publishedText = text(parts[vi + 1].text);
+      if (parts[vi + 1]) v.publishedText = when(parts[vi + 1]);
       if (vi > 0) v.channelName = text(parts[0].text);
+    } else {
+      // вкладка «Трансляции» (13.12.2026): часто одна строка — «Трансляция закончилась 3 нед. назад», без просмотров
+      const di = parts.findIndex(p => isRel(when(p)));
+      if (di >= 0) v.publishedText = when(parts[di]);
     }
     // в строках плейлиста канала нет — он в подписи аватара: «Перейти на канал "Danil Gryzlov"», @handle — в его команде
     const av = get(md, 'image', 'decoratedAvatarViewModel');
@@ -57,6 +67,18 @@
       const p = get(b, 'progressBar', 'thumbnailOverlayProgressBarViewModel', 'startPercent');
       if (p != null) v.progress = Math.max(0, Math.min(100, Math.round(+p)));
     }
+    return v;
+  }
+  // Shorts: shortsLockupViewModel (вкладка «Shorts» канала, проверено 13.12.2026) — id, название и просмотры;
+  // даты, длительности и полоски у карточки нет
+  function fromShorts(s) {
+    if (!s) return null;
+    let id = get(s, 'onTap', 'innertubeCommand', 'reelWatchEndpoint', 'videoId');
+    if (!VID.test(id || '')) { const m = /([\w-]{11})$/.exec(s.entityId || ''); id = m && m[1]; }
+    if (!VID.test(id || '')) return null;
+    const v = { id, title: text(get(s, 'overlayMetadata', 'primaryText')), type: 'short' };
+    const views = text(get(arr(get(s, 'overlayMetadata', 'secondRow', 'metadataParts'))[0], 'text'));
+    if (views) v.viewsText = viewsOnly(views);
     return v;
   }
   // Запасной разбор по разметке yt-lockup-view-model. В фоновой (скрытой) вкладке YouTube рисует карточки плейлиста,
@@ -75,11 +97,14 @@
     }
     const parts = [...el.querySelectorAll('[class*="MetadataText"], [class*="metadata-text"]')].filter(p => !p.closest('h3')).map(p => ({ text: (p.textContent || '').replace(/ /g, ' ').trim(), label: p.getAttribute('aria-label') || '' })).filter(p => p.text);
     let vi = parts.findIndex(p => /просмотр|view/i.test(p.label + ' ' + p.text));
-    if (vi < 0 && parts.length >= 2 && /назад|ago/i.test(parts[parts.length - 1].text)) vi = parts.length - 2;
+    if (vi < 0 && parts.length >= 2 && isRel(parts[parts.length - 1].text)) vi = parts.length - 2;
     if (vi >= 0) {
       v.viewsText = parts[vi].text;
       if (parts[vi + 1]) v.publishedText = parts[vi + 1].text;
       if (vi > 0) v.channelName = parts[0].text;
+    } else {
+      const di = parts.findIndex(p => isRel(p.text));
+      if (di >= 0) v.publishedText = parts[di].text;
     }
     if (!v.channelName) { const avl = el.querySelector('[class*="AvatarShape"][aria-label], [class*="avatar-shape"][aria-label]'); const n = avl && quoted(avl.getAttribute('aria-label')); if (n) v.channelName = n; }
     const seg = el.querySelector('[class*="ProgressBar"][class*="Segment"][style*="width"], [class*="progress-bar"][class*="segment"][style*="width"]');
@@ -96,10 +121,10 @@
     const ch = text(r.shortBylineText) || text(r.ownerText) || text(r.longBylineText);
     if (ch) v.channelName = ch;
     const vc = text(r.shortViewCountText) || text(r.viewCountText);
-    if (vc) v.viewsText = vc.replace(/\s*(просмотр\S*|views?)\s*$/i, '');
+    if (vc) v.viewsText = viewsOnly(vc);
     const pt = text(r.publishedTimeText);
     if (pt) v.publishedText = pt;
-    else { const info = arr(get(r, 'videoInfo', 'runs')).map(x => x.text).filter(x => /\S/.test(x) && x.trim() !== '•'); if (info.length >= 2) { v.viewsText = v.viewsText || info[0].replace(/\s*(просмотр\S*|views?)\s*$/i, ''); v.publishedText = info[info.length - 1]; } }
+    else { const info = arr(get(r, 'videoInfo', 'runs')).map(x => x.text).filter(x => /\S/.test(x) && x.trim() !== '•'); if (info.length >= 2) { v.viewsText = v.viewsText || viewsOnly(info[0]); v.publishedText = info[info.length - 1]; } }
     for (const o of arr(r.thumbnailOverlays)) {
       const p = get(o, 'thumbnailOverlayResumePlaybackRenderer', 'percentDurationWatched');
       if (p != null) v.progress = Math.round(+p);
@@ -119,6 +144,7 @@
       const c = get(W(el), 'data', 'content');
       if (!c) continue;
       if (c.lockupViewModel) yield { lockup: c.lockupViewModel, el };
+      else if (c.shortsLockupViewModel) yield { shorts: c.shortsLockupViewModel, el };
       else if (c.videoRenderer) yield { old: c.videoRenderer, el };
     }
     // плейлист, колонка рядом с плеером, поиск: у yt-lockup-view-model своих данных нет — они у секции-родителя
@@ -143,13 +169,14 @@
     }
   }
 
+  const parseCard = c => (c.lockup ? fromLockup(c.lockup) : c.shorts ? fromShorts(c.shorts) : c.dom ? fromLockupDom(c.dom) : fromRenderer(c.old));
   // все видео на странице без повторов, по порядку; main — только основное содержимое (не колонка справа)
   function collectVideos({ main = true } = {}) {
     const out = [], seen = new Set();
     for (const c of cardsOnPage()) {
       if (main && c.el.closest && c.el.closest('#secondary, ytd-watch-next-secondary-results-renderer')) continue;
       let v = null;
-      try { v = c.lockup ? fromLockup(c.lockup) : c.dom ? fromLockupDom(c.dom) : fromRenderer(c.old); } catch { v = null; }
+      try { v = parseCard(c); } catch { v = null; }
       if (!v || seen.has(v.id)) continue;
       seen.add(v.id);
       v.order = out.length;
@@ -163,7 +190,7 @@
     const out = [], seen = new Set();
     for (const c of cardsOnPage()) {
       let v = null;
-      try { v = c.lockup ? fromLockup(c.lockup) : c.dom ? fromLockupDom(c.dom) : fromRenderer(c.old); } catch { v = null; }
+      try { v = parseCard(c); } catch { v = null; }
       if (!v || seen.has(v.id)) continue;
       seen.add(v.id);
       if (v.progress != null || v.viewsText || v.durationText) out.push({ id: v.id, percent: v.progress ?? null, viewsText: v.viewsText || null, durationText: v.durationText || null });
@@ -212,7 +239,9 @@
       }
       return info;
     }
-    if (/^\/shorts\//.test(path)) { info.kind = 'shorts'; return info; }
+    // Shorts — видео с отметкой type: данные background возьмёт со страницы /watch без cookies (плеер Shorts не трогаем)
+    const sm = /^\/shorts\/([\w-]{11})/.exec(path);
+    if (sm) { info.kind = 'video'; info.videoId = sm[1]; info.type = 'short'; return info; }
     const list = u.searchParams.get('list');
     if (path === '/playlist' && list) {
       info.kind = 'playlist'; info.playlistId = list;
@@ -310,5 +339,5 @@
     return o && o.title ? { title: o.title, channelName: o.author_name, channelHandle: pathHandle(o.author_url) } : null;
   }
 
-  YTS.extract = { pageInfo, collectVideos, progressItems, countVideos, hasContinuation, requestMore, fromLockup, fromLockupDom, fromRenderer, parseWatchHtml, parseOembed };
+  YTS.extract = { pageInfo, collectVideos, progressItems, countVideos, hasContinuation, requestMore, fromLockup, fromShorts, fromLockupDom, fromRenderer, parseWatchHtml, parseOembed };
 })(globalThis);

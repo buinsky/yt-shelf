@@ -44,6 +44,7 @@ button{background:none;border:0;cursor:pointer;padding:0}
 .on{color:var(--ok);font-size:13px;margin-top:4px}
 .on.del{color:var(--muted)}
 .vid{display:flex;gap:12px}
+.vmark{display:inline-block;margin-right:6px;padding:0 5px;border-radius:4px;background:#ff0033;color:#fff;font-size:11px;font-weight:500;line-height:16px}
 .vid img{width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:var(--thumb)}
 .vid .t{font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .lbl{color:var(--muted);font-size:13px;margin:14px 0 6px}

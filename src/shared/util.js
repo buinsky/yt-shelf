@@ -4,15 +4,25 @@
   'use strict';
   const YTS = g.YTS = g.YTS || {};
 
-  // «3 нед. назад», «1 г. назад», «2 days ago» → дни
-  const UNIT_DAYS = [
-    [/^(сек|second)/i, 0], [/^(мин|minute)/i, 0], [/^(ч|час|hour)/i, 0],
-    [/^(дн|ден|день|дня|day)/i, 1], [/^(нед|week)/i, 7], [/^(мес|month)/i, 30], [/^(г|л|год|лет|year)/i, 365],
+  // «3 нед. назад», «1 г. назад», «2 days ago», «1mo ago», «vor 3 Wochen», «il y a 3 semaines», «3 週間前» → дни.
+  // Язык — тот, на котором YouTube показал страницу (13.12.2026: ru, uk, en, de, fr, es, pt, it, pl, nl, cs, tr, ja, zh, ko).
+  // Слово единицы сверяется с началом (prefix) или целиком (exact); порядок важен: украинское «годин» (часы) — раньше «год» (год).
+  const UNITS = [
+    [0, ['sec', 'seg', 'sek', 'san', 'сек', '秒', '초'], ['s']],
+    [0, ['min', 'мин', 'хв', 'dak', '分', '분'], ['m']],
+    [0, ['hour', 'hr', 'час', 'годин', 'stund', 'heure', 'hora', 'godz', 'uur', 'saat', 'hod', '時間', '小时', '小時', '시간'], ['ч', 'h', 'ora', 'ore']],
+    [7, ['week', 'wek', 'wk', 'нед', 'тиж', 'woche', 'semaine', 'semana', 'settiman', 'tydz', 'tygod', 'hafta', 'týd', '週', '周', '주'], ['w']],
+    [30, ['month', 'мес', 'міс', 'monat', 'mois', 'mes', 'mês', 'miesi', 'maand', 'měs', 'か月', 'ヶ月', 'カ月', '个月', '個月', '개월', '月'], ['ay', 'mo', 'mos']],
+    [1, ['day', 'дн', 'ден', 'tag', 'jour', 'día', 'dia', 'giorn', 'dzie', 'dni', 'dag', 'gün', 'den', 'dny', 'dní', '日', '天', '일'], ['d']],
+    [365, ['year', 'yr', 'год', 'лет', 'рік', 'рок', 'jahr', 'año', 'ano', 'ann', 'rok', 'lat', 'jaar', 'yıl', 'let', '年', '년'], ['г', 'л', 'an', 'ans', 'y']],
   ];
   function relToDays(text) {
-    const m = /(\d+)\s*([a-zа-яё]+)/i.exec(text || '');
-    if (!m) return null;
-    for (const [re, d] of UNIT_DAYS) if (re.test(m[2])) return +m[1] * d;
+    const re = /(\d+)\s*([\p{L}]+)/gu;
+    let m;
+    while ((m = re.exec(String(text || '')))) {
+      const w = m[2].toLowerCase();
+      for (const [days, pre, exact = []] of UNITS) if (exact.includes(w) || pre.some(p => w.startsWith(p))) return +m[1] * days;
+    }
     return null;
   }
   const isoDay = d => d.toISOString().slice(0, 10);
@@ -24,6 +34,7 @@
     uid(prefix) { return prefix + '_' + Math.random().toString(36).slice(2, 10); },
     now() { return new Date().toISOString(); },
     sleep(ms) { return new Promise(r => setTimeout(r, ms)); },
+    relToDays,
     // приблизительная дата публикации по «N … назад» на момент base
     approxDate(text, base = new Date()) {
       const d = relToDays(text);
@@ -94,8 +105,17 @@
       const m = b && b.i18n ? b.i18n.getMessage(key, subs.map(String)) : '';
       return m || key;
     },
-    // data-i18n="ключ" → текст, data-i18n-title / data-i18n-placeholder → атрибуты
+    // текст с числом и формами через «|» (en: «$1 video|$1 videos» — one|other; ru: одна форма или one|few|many|other)
+    tn(key, n, ...subs) {
+      const forms = util.t(key, n, ...subs).split('|');
+      if (forms.length === 1) return forms[0];
+      const cat = new Intl.PluralRules(util.locale()).select(+n);
+      const i = forms.length === 2 ? (cat === 'one' ? 0 : 1) : ({ one: 0, few: 1, many: 2 }[cat] ?? forms.length - 1);
+      return forms[Math.min(i, forms.length - 1)];
+    },
+    // data-i18n="ключ" → текст, data-i18n-title / data-i18n-placeholder → атрибуты; язык страницы — язык текстов
     localize(root = document) {
+      if (root === document) document.documentElement.lang = util.locale();
       for (const el of root.querySelectorAll('[data-i18n]')) el.textContent = util.t(el.dataset.i18n);
       for (const el of root.querySelectorAll('[data-i18n-title]')) el.title = util.t(el.dataset.i18nTitle);
       for (const el of root.querySelectorAll('[data-i18n-placeholder]')) el.placeholder = util.t(el.dataset.i18nPlaceholder);

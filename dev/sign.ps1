@@ -23,8 +23,14 @@ if ($LASTEXITCODE) { throw 'Не хватает текстов в _locales' }
 npx --yes web-ext lint --source-dir src
 if ($LASTEXITCODE) { throw 'web-ext lint нашёл ошибки' }
 
-# web-ext сам берёт ключи из WEB_EXT_API_KEY / WEB_EXT_API_SECRET; ждём одобрения до 15 минут
-npx --yes web-ext sign --source-dir src --channel $Channel --artifacts-dir dist --approval-timeout 900000
+# web-ext сам берёт ключи из WEB_EXT_API_KEY / WEB_EXT_API_SECRET; ждём одобрения до 15 минут.
+# listed — страница в каталоге: описание, категория, лицензия — из dev\amo-metadata.json (см. docs\amo-страница.md)
+$extra = @()
+if ($Channel -eq 'listed') {
+  if (-not (Test-Path dev\amo-metadata.json)) { throw 'Для listed нужен dev\amo-metadata.json (см. docs\amo-страница.md)' }
+  $extra = @('--amo-metadata', 'dev\amo-metadata.json')
+}
+npx --yes web-ext sign --source-dir src --channel $Channel --artifacts-dir dist --approval-timeout 900000 @extra
 if ($LASTEXITCODE) { throw 'Подпись не удалась' }
 # web-ext называет файл по хэшу id — переименовать в yt-shelf-<версия>.xpi
 $xpi = Get-ChildItem dist\*.xpi | Sort-Object LastWriteTime -Descending | Select-Object -First 1

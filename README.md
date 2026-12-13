@@ -1,16 +1,17 @@
 # YT Shelf — полка видео YouTube (расширение Firefox)
 
-*A Firefox extension that keeps YouTube videos on a local shelf: whole channels, playlists or single videos, with tags, your own playlists and watch progress. Data stays in the browser (`storage.local`), nothing is sent anywhere. Interface: Russian (English is in progress).*
+*A Firefox extension that keeps YouTube videos on a local shelf: whole channels, playlists or single videos, with tags, your own playlists and watch progress. Data stays in the browser (`storage.local`), nothing is sent anywhere. Interface: English and Russian.*
 
 Название рабочее. Расширение сохраняет видео YouTube в свою библиотеку: целыми каналами или по одному, с превью, длительностью, полоской просмотра и названием. Видео раскладываются по спискам, на них вешаются теги (перетаскиванием), по тегам и тексту можно искать.
 
-**Состояние (13.12.2026):** первая версия в `src/` — кнопка на панели Firefox, загрузка каналов, плейлистов и видео, полка во вкладке: список «Все / Неразобранное / Полка», источники и теги, свои плейлисты, вид карточек, журнал действий с отменой, корзина удалённых видео, зелёная галочка на значке у видео с полки, тёмная и светлая тема. Подписанные сборки «для себя» — `dist/yt-shelf-<версия>.xpi` (последняя 0.6.1). Что сделано и как проверено — [docs/tasks/первая-версия.md](docs/tasks/первая-версия.md), [docs/tasks/доработки-0.5.md](docs/tasks/доработки-0.5.md), [docs/tasks/доработки-0.6.md](docs/tasks/доработки-0.6.md). Макеты — [docs/макет/](docs/макет/).
+**Состояние (13.12.2026):** первая версия в `src/` — кнопка на панели Firefox, загрузка каналов (вкладки «Видео», Shorts, «Трансляции»), плейлистов и видео, полка во вкладке: список «Все / Неразобранное / Полка», источники и теги, свои плейлисты, вид карточек, журнал действий с отменой, корзина удалённых видео, зелёная галочка на значке у видео с полки, тёмная и светлая тема, интерфейс на английском и русском. Подписанные сборки «для себя» — `dist/yt-shelf-<версия>.xpi` (последняя 0.7.0). Что сделано и как проверено — [docs/tasks/первая-версия.md](docs/tasks/первая-версия.md), [docs/tasks/доработки-0.5.md](docs/tasks/доработки-0.5.md), [docs/tasks/доработки-0.6.md](docs/tasks/доработки-0.6.md), [docs/tasks/доработки-0.7.md](docs/tasks/доработки-0.7.md). Макеты — [docs/макет/](docs/макет/).
 
 ## Документы
 
 - [docs/ТЗ.md](docs/ТЗ.md) — что должно уметь, полка и кнопка на панели по макетам, решения.
 - [docs/youtube-данные.md](docs/youtube-данные.md) — откуда брать данные на страницах YouTube (страница канала проверена 12.12.2026).
 - [docs/архитектура.md](docs/архитектура.md) — части расширения, модель данных, черновик `manifest.json`, запуск, подпись.
+- [docs/amo-страница.md](docs/amo-страница.md) — черновик страницы в каталоге addons.mozilla.org: название, описание, снимки.
 - `docs/img/` — скриншоты YouTube и макет библиотеки (только в локальной копии: в репозиторий не входят — на них чужие превью).
 - План работ — Task Board, доска «Разработка» этой папки: `tb show -C "D:\Work\vs_projects\yt-shelf" --brief`.
 

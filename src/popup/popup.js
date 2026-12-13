@@ -8,7 +8,7 @@ const $ = s => document.querySelector(s);
 // queue — очередь загрузки (идёт или только что закончилась); jobs — показать её целиком вместо формы (сразу после «Добавить»
 // в этом окне или по «Подробнее»); last — итог загрузки, закончившейся до открытия окна: строка над формой (Виктор, 13.12.2026:
 // окно, открытое снова после добавления, — сразу форма, без «Добавить ещё»)
-const S = { tab: 'page', page: { kind: null }, tabId: null, db: store.emptyDb(), picked: new Set(), list: '', queue: null, jobs: false, last: null, newTag: false, perm: true };
+const S = { tab: 'page', page: { kind: null }, tabId: null, db: store.emptyDb(), picked: new Set(), tabs: new Set(['videos']), list: '', queue: null, jobs: false, last: null, newTag: false, perm: true };
 
 /* ---------- данные ---------- */
 async function detectPage(tab) {
@@ -44,6 +44,17 @@ function shelfSource() {
   if (p.kind === 'playlist') return store.findSource(S.db, { kind: 'playlist', playlistId: p.playlistId || p.id });
   return null;
 }
+// вкладки канала для загрузки (13.12.2026): запомненные у источника; открыта вкладка Shorts или «Трансляции» — и она
+function initTabs() {
+  const p = S.page, src = p.kind === 'channel' ? shelfSource() : null;
+  const tabs = new Set(src && src.tabs && src.tabs.length ? src.tabs : ['videos']);
+  if (p.tab === 'shorts' || p.tab === 'streams') tabs.add(p.tab);
+  S.tabs = tabs;
+}
+function tabChips() {
+  return `<div class="lbl">${esc(t('channelTabsLabel'))}</div><div class="chips">` + links.TABS.map(tab =>
+    `<button class="chip ${S.tabs.has(tab) ? 'on' : ''}" style="--c:#3ea6ff" data-ctab="${tab}">${S.tabs.has(tab) ? ic('check', 'xs') : ''}${esc(tab === 'videos' ? t('typeVideos') : tab === 'shorts' ? t('typeShorts') : t('typeLive'))}</button>`).join('') + `</div>`;
+}
 const countIn = sid => Object.values(S.db.videos).filter(v => (v.sources || []).includes(sid)).length;
 const showable = q => !!(q && q.jobs && q.jobs.length && (!q.finishedAt || Date.now() - Date.parse(q.finishedAt) < 10 * 60000));
 const active = q => !!(q && q.jobs.some(j => j.state === 'run' || j.state === 'wait'));
@@ -61,16 +72,15 @@ function tagChips({ inherited = [], selected = S.picked } = {}) {
 function pageTab() {
   const p = S.page;
   if (!p.kind) return `<div class="empty">${esc(t('noVideoHere'))}<br><button class="link2" data-tab="list">${esc(t('goToList'))}</button></div>`;
-  if (p.kind === 'shorts') return `<div class="empty">${esc(t('shortsLater'))}<br><button class="link2" data-tab="list">${esc(t('goToList'))}</button></div>`;
   if (p.kind === 'video') {
     const v = S.db.videos[p.id];
     const dv = !v && S.db.deleted[p.id]; // видео в корзине: добавить его явно — значит вернуть на полку
     // видео открыто внутри плейлиста — предложить весь плейлист (курс) отдельной кнопкой
     const pl = p.playlist;
-    const plBtn = pl ? `<button class="second" data-act="playlistOfVideo">${ic('playlist', 'xs')}<span>${esc(pl.title ? t('addWholePlaylist', pl.title) : t('addPlaylist'))}${pl.count ? ' · ' + esc(t('nVideos', pl.count)) : ''}</span></button>` : '';
+    const plBtn = pl ? `<button class="second" data-act="playlistOfVideo">${ic('playlist', 'xs')}<span>${esc(pl.title ? t('addWholePlaylist', pl.title) : t('addPlaylist'))}${pl.count ? ' · ' + esc(util.tn('nVideos', pl.count)) : ''}</span></button>` : '';
     const ch = plBtn + (p.channelName ? `<button class="link2" data-act="channelOfVideo">${ic('channel', 'xs')}${esc(t('addWholeChannel', p.channelName))}</button>` : '');
     const head = `<div class="vid"><img src="https://i.ytimg.com/vi/${esc(p.id)}/mqdefault.jpg" alt=""><div><div class="t">${esc(v ? v.title : p.title)}</div>`
-      + `<div class="s">${esc(p.channelName || (v && v.channelName) || '')}${v && v.durationText ? ' · ' + esc(v.durationText) : ''}</div>`
+      + `<div class="s">${p.type === 'short' ? `<span class="vmark">${esc(t('shortMark'))}</span>` : ''}${esc(p.channelName || (v && v.channelName) || '')}${v && v.durationText ? ' · ' + esc(v.durationText) : ''}</div>`
       + (v ? `<div class="on">✓ ${esc(t('videoOnShelf'))}</div>` : dv ? `<div class="on del">${ic('del', 'xs')} ${esc(t('videoInTrash'))}</div>` : '') + `</div></div>`;
     if (v) {
       const inh = [...store.inheritedTags(S.db, v)];
@@ -87,8 +97,9 @@ function pageTab() {
   const lbl = src ? t('sourceTagsLabel') : p.kind === 'channel' ? t('tagsForChannel') : t('tagsForPlaylist');
   const btn = src ? t('refreshSource') : p.kind === 'channel' ? t('addChannel') : t('addPlaylist');
   return `<div class="src">${ava}<div><div class="t">${esc(p.title)}</div><div class="s">${esc(sub)}</div>${onShelf}</div></div>`
+    + (p.kind === 'channel' ? tabChips() : '')
     + `<div class="lbl">${esc(lbl)}</div>${tagChips({ inherited: src ? src.tags || [] : [] })}`
-    + `<button class="primary" data-act="addPage">${esc(btn)}</button>`
+    + `<button class="primary" data-act="addPage" ${p.kind === 'channel' && !S.tabs.size ? 'disabled' : ''}>${esc(btn)}</button>`
     + `<p class="note">${esc(p.fromVideo ? t('noteOpensTab') : t('noteScroll'))}</p>`;
 }
 
@@ -101,27 +112,24 @@ function itemLabel(it) {
     const s = store.findSource(S.db, { kind: 'playlist', playlistId: it.id });
     return { name: s ? s.name : t('playlistWord', it.id.length > 14 ? it.id.slice(0, 14) + '…' : it.id), st: s ? t('stUpdate') : t('stNewPlaylist') };
   }
-  if (it.kind === 'video') {
-    const v = S.db.videos[it.id];
-    const dv = !v && S.db.deleted[it.id];
-    return { name: v ? v.title : dv && dv.video && dv.video.title || t('videoWord', it.id), st: v ? t('stVideoOn') : dv ? t('stInTrash') : t('stNewVideo') };
-  }
-  return { name: t('shortsWord', it.id), st: t('stShortsLater'), skip: true };
+  const v = S.db.videos[it.id];
+  const dv = !v && S.db.deleted[it.id];
+  return { name: v ? v.title : dv && dv.video && dv.video.title || (it.type === 'short' ? t('shortWord', it.id) : t('videoWord', it.id)), st: v ? t('stVideoOn') : dv ? t('stInTrash') : t('stNewVideo') };
 }
 function parsedHtml() {
   if (!S.list.trim()) return '';
   const { items, bad } = links.parse(S.list);
-  const k = { channel: 'channel', playlist: 'playlist', video: 'video', shorts: 'skip' };
+  const k = { channel: 'channel', playlist: 'playlist', video: 'video' };
   const by = { channel: 0, playlist: 0, video: 0 };
   const rows = items.map(it => {
     const l = itemLabel(it);
-    if (!l.skip) by[it.kind]++;
-    return `<div class="pr ${l.skip ? 'skip' : ''}"><span class="k">${ic(k[it.kind], 'xs')}</span><span class="n" title="${esc(l.name)}">${esc(l.name)}</span><span class="st">${esc(l.st)}</span></div>`;
+    by[it.kind]++;
+    return `<div class="pr"><span class="k">${ic(k[it.kind], 'xs')}</span><span class="n" title="${esc(l.name)}">${esc(l.name)}</span><span class="st">${esc(l.st)}</span></div>`;
   }).join('');
   const parts = [by.channel && t('cntChannels', by.channel), by.playlist && t('cntPlaylists', by.playlist), by.video && t('cntVideos', by.video)].filter(Boolean).join(', ');
   return (rows ? `<div class="parsed">${rows}</div>` : '') + `<div class="sum">${esc(parts || t('nothingToAdd'))}${bad ? ' · ' + esc(t('badLines', bad)) : ''}</div>`;
 }
-const listItems = () => links.parse(S.list).items.filter(i => i.kind !== 'shorts');
+const listItems = () => links.parse(S.list).items;
 function listTab() {
   const n = listItems().length;
   return `<textarea id="links" placeholder="${esc(t('linksPlaceholder'))}" spellcheck="false">${esc(S.list)}</textarea>`
@@ -198,7 +206,8 @@ async function addItems(items) {
 function addPage() {
   const p = S.page;
   addItems([{ kind: p.kind, url: p.url, id: p.id, handle: p.handle || null, channelId: p.channelId || null, playlistId: p.playlistId || null,
-    name: p.title, tabId: p.kind === 'video' || p.fromVideo ? null : S.tabId, page: p.kind === 'video' ? p.meta || null : null }]);
+    name: p.title, tabId: p.kind === 'video' || p.fromVideo ? null : S.tabId, page: p.kind === 'video' ? p.meta || null : null,
+    ...(p.kind === 'channel' ? { tabs: links.TABS.filter(x => S.tabs.has(x)) } : {}), ...(p.type === 'short' ? { type: 'short' } : {}) }]);
 }
 function addList() {
   addItems(listItems().map(it => ({ ...it, name: itemLabel(it).name })));
@@ -233,6 +242,8 @@ $('#pin').addEventListener('click', async e => {
     render();
     return;
   }
+  const ct = e.target.closest('[data-ctab]');
+  if (ct) { const x = ct.dataset.ctab; S.tabs.has(x) ? S.tabs.delete(x) : S.tabs.add(x); render(); return; }
   const tab = e.target.closest('[data-tab]');
   if (tab) { S.tab = tab.dataset.tab; render(); return; }
   const a = e.target.closest('[data-act]');
@@ -261,6 +272,7 @@ $('#pin').addEventListener('click', async e => {
       if (!c) break;
       S.page = { ...c, title: p.channelName, fromVideo: true };
       S.picked.clear();
+      initTabs();
       render();
       break;
     }
@@ -294,6 +306,7 @@ $('#pin').addEventListener('focusout', e => {
 
 /* ---------- запуск ---------- */
 (async () => {
+  document.documentElement.lang = util.locale();
   await store.init();
   S.db = await store.loadAll();
   S.perm = await browser.permissions.contains({ origins: ['*://www.youtube.com/*'] });
@@ -302,7 +315,8 @@ $('#pin').addEventListener('focusout', e => {
   try { tab = qs.get('tabId') ? await browser.tabs.get(+qs.get('tabId')) : (await browser.tabs.query({ active: true, currentWindow: true }))[0]; } catch { tab = null; }
   S.tabId = tab ? tab.id : null;
   S.page = await detectPage(tab);
-  if (!S.page.kind || S.page.kind === 'shorts') S.tab = 'list';
+  if (!S.page.kind) S.tab = 'list';
+  initTabs();
   // окно открыли снова: всегда форма. Идёт загрузка — её ход строкой над формой; закончилась недавно — итог строкой,
   // а сама очередь убирается (как по «Добавить ещё»), чтобы в следующий раз не показываться
   const q = (await browser.storage.session.get('queue')).queue || null;

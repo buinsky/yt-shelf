@@ -133,8 +133,9 @@ export async function launch({ headless = true, profile = null, port = 9333, wid
         await sleep(every);
       }
     },
-    async shot(context, file, { full = false } = {}) {
-      const { data } = await send('browsingContext.captureScreenshot', { context, origin: full ? 'document' : 'viewport' });
+    // clip — {x, y, width, height}: снять только эту часть страницы
+    async shot(context, file, { full = false, clip = null } = {}) {
+      const { data } = await send('browsingContext.captureScreenshot', { context, origin: full ? 'document' : 'viewport', ...(clip ? { clip: { type: 'box', ...clip } } : {}) });
       writeFileSync(file, Buffer.from(data, 'base64'));
       return file;
     },

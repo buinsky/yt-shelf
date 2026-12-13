@@ -16,8 +16,11 @@ const P = { main: newPane(), trash: newPane() };
 // view: main или trash; show: all — все видео, in — неразобранное, shelf — полка; card — что видно на карточке;
 // sorts — порядок у каждого источника (ключ all — у «всех»); trashSort — порядок корзины.
 // show, card и sorts хранятся в settings (storage.local), остальное — в адресе
-const state = { q: '', view: 'main', show: 'all', edit: null, card: { thumb: true, channel: true, stats: true }, sorts: {}, trashSort: 'deleted' };
-const vidUrl = id => 'https://www.youtube.com/watch?v=' + id;
+// types — какие видео показывать: обычные, Shorts, трансляции (13.12.2026)
+const state = { q: '', view: 'main', show: 'all', edit: null, card: { thumb: true, channel: true, stats: true }, types: { video: true, short: true, live: true }, sorts: {}, trashSort: 'deleted' };
+const typeOf = v => (v && (v.type === 'short' || v.type === 'live') ? v.type : 'video');
+// ссылка на видео: Shorts — в плеере Shorts
+const vidUrl = id => links.videoUrl(id, typeOf(db.videos[id] || (db.deleted[id] && db.deleted[id].video)));
 const paneEl = p => document.getElementById('pane-' + p);
 const paneOf = node => { const el = node && (node.nodeType === 1 ? node : node.parentElement); const pn = el && el.closest('.pane'); return pn ? pn.dataset.pane : null; };
 const activePane = () => (state.view === 'trash' ? 'trash' : 'main');
@@ -62,6 +65,8 @@ function applySettings(s) {
   state.show = SHOWS.includes(s.show) ? s.show : 'all';
   const c = s.card || {};
   state.card = { thumb: c.thumb !== false, channel: c.channel !== false, stats: c.stats !== false };
+  const ty = s.types || {};
+  state.types = { video: ty.video !== false, short: ty.short !== false, live: ty.live !== false };
   state.sorts = s.sorts && typeof s.sorts === 'object' ? { ...s.sorts } : {};
 }
 async function saveSettings(patch) {
@@ -157,14 +162,16 @@ const tagName = id => (db.tags[id] ? db.tags[id].name : '');
 const trashList = () => Object.entries(db.deleted).map(([id, d]) => ({ title: '', tags: [], sources: [], ...(d && d.video), id, deletedAt: d && d.at }));
 // все видео части, без отбора: в main — все, неразобранные или с полки (state.show)
 function baseList(p) {
-  if (p === 'trash') return trashList();
-  const vs = Object.values(db.videos);
+  const ty = state.types, byType = v => ty[typeOf(v)];
+  if (p === 'trash') return trashList().filter(byType);
+  const vs = Object.values(db.videos).filter(byType);
   return state.show === 'all' ? vs : vs.filter(v => store.isUnsorted(v) === (state.show === 'in'));
 }
+// дата публикации; неизвестна (Shorts с вкладки канала) — 0: такие видео в конце и при «сначала новые», и при «сначала старые»
 const dt = v => Date.parse(store.videoDate(v)) || 0;
 const SORTS = {
   new: (a, b) => dt(b) - dt(a) || (a.order ?? 1e9) - (b.order ?? 1e9),
-  old: (a, b) => dt(a) - dt(b) || (b.order ?? -1) - (a.order ?? -1),
+  old: (a, b) => (dt(a) || 9e15) - (dt(b) || 9e15) || (dt(a) ? (b.order ?? -1) - (a.order ?? -1) : (a.order ?? 1e9) - (b.order ?? 1e9)),
   added: (a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''),
   // числа в названии — по значению: «Урок 2» раньше «Урок 10»
   title: (a, b) => (a.title || '').localeCompare(b.title || '', util.locale(), { numeric: true }),
@@ -325,7 +332,7 @@ function renderHead(p, n) {
   s.inc.forEach(id => { const tg = db.tags[id]; if (tg) h += fchip(`<span class="tdot" style="--c:${tg.color}"></span>${esc(tg.name)}`, 'inc:' + id); });
   s.exc.forEach(id => { const tg = db.tags[id]; if (tg) h += fchip(esc(t('withoutTag', tg.name)), 'exc:' + id, 'exc'); });
   if (state.q.trim()) h += fchip(`«${esc(state.q.trim())}»`, 'q');
-  if (h) h += `<span class="count">${esc(t('nVideos', n))}</span><button class="link" data-f="all">${esc(t('resetAll'))}</button>`;
+  if (h) h += `<span class="count">${esc(util.tn('nVideos', n))}</span><button class="link" data-f="all">${esc(t('resetAll'))}</button>`;
   el.querySelector('.chips').innerHTML = h;
   const sel = el.querySelector('.sort'), opts = sortOptions(p), key = opts.map(o => o[0] + o[1]).join('|');
   if (sel.dataset.k !== key) { sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join(''); sel.dataset.k = key; }
@@ -346,16 +353,18 @@ function cardHtml(v, p) {
   const chk = `<span class="chk" title="${esc(t('selectTitle'))}">${ic('check', 'xs')}</span>`;
   // «На полку» — у неразобранного видео, видна при наведении
   const move = !trash && !onShelf ? `<button class="tomove" data-move="${esc(v.id)}" title="${esc(t('toShelfTitle'))}">${ic('down', 'xs')}<span>${esc(t('toShelf'))}</span></button>` : '';
+  const ty = typeOf(v);
+  const vtype = ty === 'video' ? '' : `<span class="vtype ${ty}">${esc(ty === 'short' ? t('shortMark') : t('liveMark'))}</span>`;
   const line = [];
   if (!o.thumb && v.durationText) line.push(v.durationText);
   if (o.stats) line.push(...[util.viewsLabel(v.viewsText), util.relTime(store.videoDate(v))].filter(Boolean));
   let sub = '';
   if (o.channel && v.channelName) sub += `<div class="sub">${esc(v.channelName)}</div>`;
-  if (line.length || (!o.thumb && mark)) sub += `<div class="sub">${o.thumb ? '' : mark}${esc(line.join(' · '))}</div>`;
+  if (line.length || (!o.thumb && (mark || vtype))) sub += `<div class="sub">${o.thumb ? '' : mark + vtype}${esc(line.join(' · '))}</div>`;
   if (trash && v.deletedAt) sub += `<div class="sub">${esc(t('deletedWhen', util.relTime(v.deletedAt)))}</div>`;
   const thumb = o.thumb
     ? `<div class="thumb"><img src="https://i.ytimg.com/vi/${esc(v.id)}/hq720.jpg" loading="lazy" draggable="false" alt="">`
-      + (v.durationText ? `<span class="dur">${esc(v.durationText)}</span>` : '') + `${prog}${chk}${move}${mark}</div>`
+      + (v.durationText ? `<span class="dur">${esc(v.durationText)}</span>` : '') + `${vtype}${prog}${chk}${move}${mark}</div>`
     : '';
   return `<div class="card${trash ? ' deleted' : ''}${o.thumb ? '' : ' nothumb'}" data-id="${esc(v.id)}" draggable="${trash ? 'false' : 'true'}">${thumb}`
     + `<div class="meta">${o.thumb ? '' : chk}<div class="txt"><div class="title" title="${esc(v.title)}">${esc(v.title || v.id)}</div>${sub}`
@@ -482,7 +491,18 @@ function showMenu(x, y) {
 }
 function cardViewMenu(x, y) {
   const opts = [['thumb', t('cardThumb')], ['channel', t('cardChannel')], ['stats', t('cardStats')]];
-  openMenu(x, y, () => [{ header: t('cardShowHeader') }, ...opts.map(([k, label]) => ({ radio: true, label, check: state.card[k], keep: true, act: () => setCard(k, !state.card[k]) }))]);
+  const types = [['video', t('typeVideos')], ['short', t('typeShorts')], ['live', t('typeLive')]];
+  openMenu(x, y, () => {
+    const all = state.view === 'trash' ? trashList() : Object.values(db.videos), cnt = { video: 0, short: 0, live: 0 };
+    for (const v of all) cnt[typeOf(v)]++;
+    return [{ header: t('cardShowHeader') }, ...opts.map(([k, label]) => ({ radio: true, label, check: state.card[k], keep: true, act: () => setCard(k, !state.card[k]) })),
+      'sep', { header: t('typesHeader') }, ...types.map(([k, label]) => ({ radio: true, label, cnt: cnt[k], check: state.types[k], keep: true, act: () => setTypes(k, !state.types[k]) }))];
+  });
+}
+function setTypes(k, val) {
+  state.types = { ...state.types, [k]: val };
+  render();
+  return saveSettings({ types: state.types });
 }
 function setCard(k, val) {
   state.card = { ...state.card, [k]: val };
@@ -749,6 +769,20 @@ function srcMenu(p, sid, x, y) {
       if (it) items.push({ ic: 'open', label: t('openOnYoutube'), act: () => openUrl(s.kind === 'channel' ? it.url.replace(/\/videos$/, '') : it.url) });
       items.push('sep');
     }
+    // канал: с каких вкладок загружать при обновлении — «Видео», Shorts, «Трансляции» (хотя бы одна)
+    if (s.kind === 'channel') {
+      const tabs = s.tabs && s.tabs.length ? s.tabs : ['videos'];
+      items.push({ header: t('channelTabsLabel') });
+      for (const [tab, label] of [['videos', t('typeVideos')], ['shorts', t('typeShorts')], ['streams', t('typeLive')]]) {
+        const on = tabs.includes(tab);
+        items.push({ radio: true, label, check: on, keep: true, act: () => {
+          const next = links.TABS.filter(x => (x === tab ? !on : tabs.includes(x)));
+          if (!next.length) return;
+          act(store.updateSource(db, sid, { tabs: next }), '', { label: t('logSourceTabs', s.name, next.map(x => (x === 'videos' ? t('typeVideos') : x === 'shorts' ? t('typeShorts') : t('typeLive'))).join(', ')) });
+        } });
+      }
+      items.push('sep');
+    }
     items.push({ header: t('sourceTagsHeader') });
     for (const tg of store.orderedTags(db)) {
       const has = (s.tags || []).includes(tg.id);
@@ -788,9 +822,9 @@ function openAdd(text = '') {
     const upd = () => {
       const { items, bad } = links.parse(inp.value);
       const c = k => items.filter(i => i.kind === k).length;
-      const parts = [c('channel') && t('cntChannels', c('channel')), c('playlist') && t('cntPlaylists', c('playlist')), c('video') && t('cntVideos', c('video')), c('shorts') && t('cntShortsSkip', c('shorts'))].filter(Boolean);
+      const parts = [c('channel') && t('cntChannels', c('channel')), c('playlist') && t('cntPlaylists', c('playlist')), c('video') && t('cntVideos', c('video'))].filter(Boolean);
       kind.textContent = parts.join(', ') + (bad ? (parts.length ? ' · ' : '') + t('badLines', bad) : '');
-      kind.classList.toggle('bad', !items.some(i => i.kind !== 'shorts') && !!inp.value.trim());
+      kind.classList.toggle('bad', !items.length && !!inp.value.trim());
     };
     const draw = () => { tags.innerHTML = store.orderedTags(db).map(tg => `<button class="chip ${picked.has(tg.id) ? 'on' : ''}" style="--c:${tg.color}" data-t="${tg.id}">${esc(tg.name)}</button>`).join('') || `<span class="note" style="margin:0">${esc(t('noTagsYet'))}</span>`; };
     inp.addEventListener('input', upd); upd(); draw();
@@ -802,7 +836,7 @@ function openAdd(text = '') {
   });
 }
 async function submitAdd(text, tags) {
-  const items = links.parse(text).items.filter(i => i.kind !== 'shorts');
+  const items = links.parse(text).items;
   if (!items.length) { toast(t('noLinks')); return; }
   closeModal();
   await browser.runtime.sendMessage({ type: 'add', items: items.map(i => ({ ...i, name: i.kind === 'video' ? (db.videos[i.id] ? db.videos[i.id].title : t('videoWord', i.id)) : i.id })), tags });
@@ -1080,7 +1114,7 @@ document.addEventListener('dragstart', e => {
     e.dataTransfer.setData(T_VID, JSON.stringify(ids));
     e.dataTransfer.setData('text/plain', ids.map(vidUrl).join('\n'));
     e.dataTransfer.effectAllowed = 'copyMove';
-    if (ids.length > 1) { const g = $('#dragGhost'); g.textContent = t('nVideos', ids.length); e.dataTransfer.setDragImage(g, 20, 16); }
+    if (ids.length > 1) { const g = $('#dragGhost'); g.textContent = util.tn('nVideos', ids.length); e.dataTransfer.setDragImage(g, 20, 16); }
   }
 });
 document.addEventListener('dragover', e => {

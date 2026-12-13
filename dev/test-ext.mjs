@@ -19,7 +19,8 @@ const COURSE = 'https://www.youtube.com/watch?v=uQfPqud95mo&list=PLy1fGX_BWzcmmX
 const COURSE_PL = 'https://www.youtube.com/playlist?list=PLy1fGX_BWzcmmXct2z-H_0Jo3UEK-tq_l';
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
-const ff = await launch({ headless: !argv.includes('--headed') });
+// YTS_W, YTS_H — размер окна Firefox (снимки для AMO: 1280×885 даёт страницу 1280×800)
+const ff = await launch({ headless: !argv.includes('--headed'), width: +process.env.YTS_W || 1400, height: +process.env.YTS_H || 900 });
 try {
   const ext = await ff.install();
   log('расширение:', JSON.stringify(ext));
@@ -436,6 +437,148 @@ try {
     });
     log('  30 своих плейлистов:', JSON.stringify(await side()));
     await ff.shot(lib, join(OUT, '42-много-плейлистов.png'));
+  }
+
+  if (ONLY.includes('shorts')) {
+    log('— Shorts и трансляции без YouTube: ссылки, даты на разных языках, разбор карточек, отметки и выбор «какие видео показывать»');
+    log('  разбор:', JSON.stringify(await ff.run(lib, async () => {
+      // модуль разбора YouTube в окно полки не подключён — подключить для проверки
+      if (!YTS.extract) await new Promise((ok, fail) => { const s = document.createElement('script'); s.src = '../shared/yt-extract.js'; s.onload = ok; s.onerror = fail; document.head.appendChild(s); });
+      const L = YTS.links, U = YTS.util, X = YTS.extract;
+      const c = L.classify('https://youtube.com/shorts/yEI5jZTasYI?feature=share');
+      const rel = ['3 нед. назад', 'Трансляция закончилась 1 г. назад', '2 days ago', 'Streamed 5 hours ago', 'vor 3 Wochen', 'il y a 2 mois', 'hace 1 año', 'há 4 dias', '2 settimane fa',
+        '3 tygodnie temu', '2 weken geleden', 'před 3 týdny', '1 yıl önce', '3 години тому', '1 рік тому', '3週間前', '2个月前', '5일 전', '1mo ago', '2w ago', '3d ago', '5h ago', '1y ago', '10 тыс.', '1,2 тыс. просмотров', 'Запланировано на 15.12.2026, 20:00'];
+      const sh = X.fromShorts({ entityId: 'shorts-shelf-item-yEI5jZTasYI', onTap: { innertubeCommand: { reelWatchEndpoint: { videoId: 'yEI5jZTasYI' } } },
+        overlayMetadata: { primaryText: { content: 'Покупать софт или пиратить' }, secondRow: { metadataParts: [{ text: { content: '1,1 тыс. просмотров' } }] } } });
+      const st = X.fromLockup({ contentType: 'LOCKUP_CONTENT_TYPE_VIDEO', contentId: 'AS-4IYrBIMM', contentImage: { thumbnailViewModel: { overlays: [{ thumbnailBottomOverlayViewModel: { badges: [{ thumbnailBadgeViewModel: { text: '4:38:15' } }] } }] } },
+        metadata: { lockupMetadataViewModel: { title: { content: 'Стрим' }, metadata: { contentMetadataViewModel: { metadataRows: [{ metadataParts: [{ text: { content: 'Трансляция закончилась 3 нед. назад' } }] }, {}] } } } } });
+      return { classify: c && { kind: c.kind, type: c.type, key: c.key, url: c.url }, tabUrl: L.tabUrl('https://www.youtube.com/@x/videos', 'shorts'), videoUrl: L.videoUrl('abcdefghijk', 'short'),
+        rel: rel.map(s => s + ' → ' + U.relToDays(s)), shorts: sh, stream: st };
+    })));
+    // полка: обычное видео, Shorts и трансляция
+    await ff.run(lib, async () => {
+      await browser.storage.local.clear();
+      await browser.storage.session.remove('journal');
+      await YTS.store.init();
+      const now = new Date().toISOString();
+      const mk = (id, title, type, dur) => ({ id, title, channelName: 'Danil Gryzlov', durationText: dur, viewsText: '1,1 тыс.', publishedApprox: '2026-11-01', sources: [], orders: {}, tags: [], inbox: true, addedAt: now, updatedAt: now, note: '', ...(type ? { type } : {}) });
+      await browser.storage.local.set({ 'v:NNw_J46tojA': mk('NNw_J46tojA', 'Обычное видео', null, '18:03'), 'v:yEI5jZTasYI': mk('yEI5jZTasYI', 'Покупать софт или пиратить', 'short', ''),
+        'v:AS-4IYrBIMM': mk('AS-4IYrBIMM', 'Волк в 3D, стрим', 'live', '4:38:15'), settings: { show: 'all' } });
+      history.replaceState(null, '', location.pathname);
+      return true;
+    });
+    await ff.reload(lib); await sleep(1500);
+    const grid = () => ff.run(lib, async () => [...document.querySelectorAll('#pane-main .card')].map(c => c.querySelector('.title').textContent + (c.querySelector('.vtype') ? ' [' + c.querySelector('.vtype').textContent + ']' : '')));
+    log('  карточки:', JSON.stringify(await grid()), 'ссылка Shorts:', await ff.run(lib, async () => vidUrl('yEI5jZTasYI')));
+    await ff.shot(lib, join(OUT, '50-shorts-трансляции.png'));
+    log('  меню вида:', JSON.stringify(await ff.run(lib, async () => {
+      document.querySelector('#pane-main [data-card-menu]').click();
+      await new Promise(r => setTimeout(r, 150));
+      const out = [...document.querySelectorAll('#menu .mi, #menu .mh')].map(x => x.innerText.replace(/\s+/g, ' ').trim());
+      [...document.querySelectorAll('#menu .mi')].find(x => /^Shorts/.test(x.innerText.trim())).click();
+      await new Promise(r => setTimeout(r, 300));
+      closeMenu();
+      return out;
+    })));
+    log('  Shorts скрыты:', JSON.stringify(await grid()), JSON.stringify(await ff.run(lib, async () => (await browser.storage.local.get('settings')).settings.types)));
+    await ff.run(lib, async () => { await setTypes('short', true); return true; });
+  }
+
+  if (ONLY.includes('lang')) {
+    // язык интерфейса — язык Firefox; английский: YTS_FF_PREFS='user_pref("intl.locale.requested", "en-US");user_pref("intl.accept_languages", "en-US, en");'
+    log('— язык интерфейса:', JSON.stringify(await ff.run(lib, async () => ({ ui: browser.i18n.getUILanguage(), locale: YTS.util.locale(), lang: document.documentElement.lang,
+      head: document.querySelector('header') ? document.querySelector('header').innerText.replace(/\s+/g, ' ').trim() : '', side: document.querySelector('#pane-main .side').innerText.replace(/\s+/g, ' ').trim().slice(0, 120),
+      rel: [YTS.util.relTime('2026-11-01'), YTS.util.relTime(new Date(Date.now() - 3 * 86400000).toISOString())], views: [YTS.util.viewsLabel('1.2K'), YTS.util.viewsLabel('1'), YTS.util.viewsText(10805)],
+      n: [YTS.util.tn('nVideos', 1), YTS.util.tn('nVideos', 5), YTS.util.tn('nVideos', 21)] }))));
+    const pop = await ff.openExt('popup/popup.html');
+    await ff.waitFor(pop, () => !!document.querySelector('.seg'), { timeout: 20000 });
+    log('  окно кнопки:', JSON.stringify(await ff.run(pop, async () => ({ lang: document.documentElement.lang, text: document.body.innerText.replace(/\s+/g, ' ').trim().slice(0, 300) }))));
+    await ff.shot(pop, join(OUT, '60-кнопка-язык.png'));
+    await ff.closeTab(pop);
+    await ff.shot(lib, join(OUT, '61-полка-язык.png'));
+  }
+
+  if (ONLY.includes('amoshots')) {
+    // снимки для страницы на AMO: английский Firefox (YTS_FF_PREFS, см. блок lang), 1280×800; канал — YTS_SHOT_CHANNEL
+    const CH = process.env.YTS_SHOT_CHANNEL || 'https://www.youtube.com/@blenderguru/videos';
+    log('— снимки для AMO:', CH);
+    await ff.run(lib, async () => { await browser.storage.local.clear(); await browser.storage.session.clear(); await YTS.store.init(); await browser.storage.local.set({ settings: { show: 'all', theme: 'dark' } }); return true; });
+    await add([CH]);
+    for (let i = 0; i < 240; i++) { const q = await queue(); const j = q && q.jobs[0]; if (j && (j.found >= 150 || q.finishedAt)) break; await sleep(1500); }
+    await ff.run(lib, async () => { await browser.runtime.sendMessage({ type: 'stopQueue' }); return true; });
+    await waitQueue(180000);
+    log('  теги, полка, свой плейлист:', JSON.stringify(await ff.run(lib, async () => {
+      const S = YTS.store; let d = await S.loadAll();
+      const apply = async ch => { await S.apply(ch); d = await S.loadAll(); };
+      const mk = async (name, color) => { const ch = S.createTag(d, name, color); await apply(ch); return ch.id; };
+      const tg = { first: await mk('watch first', '#ff4e45'), tut: await mk('tutorial', '#3ea6ff'), model: await mk('modeling', '#66bb6a'), light: await mk('lighting', '#ffca28'), news: await mk('news', '#ab47bc') };
+      const vs = Object.values(d.videos).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      const pick = re => vs.filter(v => re.test(v.title)).map(v => v.id);
+      await apply(S.addTag(d, pick(/tutorial|how to|beginner|guide/i), tg.tut));
+      await apply(S.addTag(d, pick(/model|sculpt|geometry/i), tg.model));
+      await apply(S.addTag(d, pick(/light|render|cycles|eevee/i), tg.light));
+      await apply(S.addTag(d, pick(/news|update|blender \d|release/i), tg.news));
+      await apply(S.addTag(d, vs.filter((v, i) => i % 6 === 1).slice(0, 8).map(v => v.id), tg.first));
+      await apply(S.setInbox(d, vs.filter((v, i) => i % 3 === 0).map(v => v.id), false));
+      await apply(S.setProgress(d, vs.filter((v, i) => i % 4 === 2).slice(0, 14).map(v => v.id), 60, 'youtube'));
+      const course = pick(/donut/i).length >= 3 ? pick(/donut/i) : pick(/beginner|tutorial/i).slice(0, 8);
+      if (course.length) await apply(S.createList(d, pick(/donut/i).length >= 3 ? 'Donut tutorial' : 'Beginner course', course, [tg.tut]));
+      return { videos: vs.length, tagged: Object.values(d.videos).filter(v => v.tags.length).length, list: course.length,
+        sample: vs.slice(0, 3).map(v => ({ views: v.viewsText, when: v.publishedText, approx: v.publishedApprox, dur: v.durationText })) };
+    })));
+    log('  размер страницы:', JSON.stringify(await ff.run(lib, async () => [innerWidth, innerHeight])));
+    await ff.reload(lib); await sleep(4000);
+    await ff.shot(lib, join(OUT, 'amo-1-shelf.png'));
+    // отбор по тегу, выделение и панель внизу
+    await ff.run(lib, async () => { const tgId = Object.values(db.tags).find(x => x.name === 'tutorial').id; P.main.inc = new Set([tgId]); render(); await new Promise(r => setTimeout(r, 300)); P.main.sel = new Set(P.main.vis.slice(1, 4)); render(); return true; });
+    await sleep(2500);
+    await ff.shot(lib, join(OUT, 'amo-2-tags-selection.png'));
+    // свой плейлист и меню видео
+    await ff.run(lib, async () => { clearSel(); P.main.inc.clear(); const l = Object.values(db.sources).find(s => s.kind === 'list'); if (l) P.main.scope = l.id; render(); await new Promise(r => setTimeout(r, 400));
+      const c = document.querySelectorAll('#pane-main .card')[1]; if (c) { const r = c.getBoundingClientRect(); cardMenu('main', c.dataset.id, r.left + r.width - 30, r.top + 60); } return true; });
+    await sleep(2500);
+    await ff.shot(lib, join(OUT, 'amo-3-playlist-menu.png'));
+    await ff.run(lib, async () => { closeMenu(); P.main.scope = 'all'; render(); return true; });
+    // окно кнопки на странице канала
+    const yt = await ff.newTab(CH);
+    await sleep(6000);
+    const tabId = await ff.run(lib, async () => (await browser.tabs.query({ url: '*://www.youtube.com/*' }))[0]?.id);
+    const pop = await ff.openExt('popup/popup.html?tabId=' + tabId);
+    await ff.waitFor(pop, () => !!document.querySelector('[data-act="addPage"]'), { timeout: 45000 });
+    await sleep(800);
+    const box = await ff.run(pop, async () => { const r = document.querySelector('#pin').getBoundingClientRect(); return { x: 0, y: 0, width: Math.ceil(document.body.getBoundingClientRect().width), height: Math.ceil(r.bottom + 16) }; });
+    await ff.shot(pop, join(OUT, 'amo-4-popup.png'), { clip: box });
+    await ff.closeTab(pop);
+    await ff.closeTab(yt);
+  }
+
+  if (ONLY.includes('shortsyt')) {
+    log('— Shorts и трансляции канала с YouTube: окно кнопки на вкладке Shorts → галочки вкладок → загрузка в этой вкладке (без входа)');
+    await ff.run(lib, async () => { await browser.storage.local.clear(); await browser.storage.session.remove('queue'); await YTS.store.init(); return true; });
+    const yt = await ff.newTab(CHANNEL.replace(/\/videos$/, '/shorts'));
+    await sleep(5000);
+    const tabId = await ff.run(lib, async () => (await browser.tabs.query({ url: '*://www.youtube.com/*' }))[0]?.id);
+    const pop = await ff.openExt('popup/popup.html?tabId=' + tabId);
+    await ff.waitFor(pop, () => !!document.querySelector('[data-ctab]'), { timeout: 45000 });
+    const chips = () => ff.run(pop, async () => [...document.querySelectorAll('[data-ctab]')].map(b => b.dataset.ctab + (b.classList.contains('on') ? '✓' : '')).join(' '));
+    log('  вкладки канала в окне кнопки (открыта вкладка Shorts):', await chips());
+    await ff.run(pop, async () => { document.querySelector('[data-ctab="videos"]').click(); await new Promise(r => setTimeout(r, 100)); document.querySelector('[data-ctab="streams"]').click(); return true; });
+    log('  выбрали Shorts и трансляции:', await chips());
+    await ff.shot(pop, join(OUT, '51-кнопка-вкладки-канала.png'));
+    await ff.run(pop, async () => { document.querySelector('[data-act="addPage"]').click(); return true; });
+    const q = await waitQueue(8 * 60000);
+    log('  задачи:', JSON.stringify(q && q.jobs.map(j => ({ name: j.name, tab: j.tab, state: j.state, found: j.found, fresh: j.fresh, error: j.error }))));
+    log('  на полке:', JSON.stringify(await ff.run(lib, async () => {
+      const db = await YTS.store.loadAll(), vs = Object.values(db.videos), by = {};
+      for (const v of vs) { const k = v.type || 'video'; by[k] = (by[k] || 0) + 1; }
+      const src = Object.values(db.sources)[0];
+      const sample = k => { const v = vs.filter(x => (x.type || 'video') === k).sort((a, b) => (a.orders[src.id] ?? 1e9) - (b.orders[src.id] ?? 1e9))[0]; return v && { title: v.title.slice(0, 40), views: v.viewsText, dur: v.durationText || '', when: v.publishedText || '', approx: v.publishedApprox || '', order: v.orders[src.id] }; };
+      return { by, source: src && { name: src.name, tabs: src.tabs, handle: src.handle }, short: sample('short'), live: sample('live') };
+    })));
+    await ff.closeTab(pop);
+    await ff.reload(lib); await sleep(1500);
+    await ff.shot(lib, join(OUT, '52-полка-shorts.png'));
+    await ff.closeTab(yt);
   }
 
   if (ONLY.includes('badge')) {
