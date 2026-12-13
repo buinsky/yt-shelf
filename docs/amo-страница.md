@@ -6,7 +6,7 @@
 
 ## Нужно решить
 
-1. **Название в каталоге.** Сейчас `YT Shelf — a shelf for YouTube videos` (ru: «YT Shelf — полка видео YouTube»). Правила AMO и Google: чужой товарный знак — только вида «… for YouTube», не в начале и не похоже на продукт Google; «YT» — сокращение товарного знака, его могут не пропустить. Варианты: оставить «YT Shelf», или **«Video Shelf for YouTube»** / «Полка видео для YouTube» (короткое на панели — «Video Shelf»). Решение 5 в ТЗ — вида «… for YouTube».
+1. **Название — решено: «Video Shelf for YouTube»** (Виктор, 13.12.2026), коротко — «Video Shelf»; одинаково в обоих языках (`extName`, `extShortName`, `shelfTitle`). Было `YT Shelf — a shelf for YouTube videos` (ru: «YT Shelf — полка видео YouTube»). Правила AMO и Google: чужой товарный знак — только вида «… for YouTube», не в начале и не похоже на продукт Google; «YT» — сокращение товарного знака, его могут не пропустить. Варианты: оставить «YT Shelf», или **«Video Shelf for YouTube»** / «Полка видео для YouTube» (короткое на панели — «Video Shelf»). Решение 5 в ТЗ — вида «… for YouTube».
 2. **Лицензия кода** (и на GitHub, и на AMO): MIT, MPL-2.0 (обычна для расширений Firefox), GPL-3.0 или «все права защищены». У модов Виктора — The Unlicense (на AMO такой может не быть в списке).
 3. **Категория:** «Фото, музыка и видео» (`photos-music-videos`); можно добавить «Вкладки» не по смыслу — не нужно.
 
@@ -17,7 +17,7 @@
 
 ## Описание (en)
 
-YT Shelf keeps YouTube videos you want to watch later in one place — your own library in a Firefox tab.
+Video Shelf keeps YouTube videos you want to watch later in one place — your own library in a Firefox tab.
 
 - **Add with one click.** Open a channel, playlist or video and press the toolbar button: whole channels (Videos, Shorts and Live tabs — your choice) and playlists are collected automatically. Or paste a list of links.
 - **Inbox and shelf.** New videos land in the Inbox; pick the ones you want and put them on your Shelf.
@@ -33,7 +33,7 @@ Not affiliated with YouTube or Google. Source code: https://github.com/buinsky/y
 
 ## Описание (ru)
 
-YT Shelf собирает видео YouTube, которые вы хотите посмотреть, в одном месте — в своей библиотеке во вкладке Firefox.
+Video Shelf собирает видео YouTube, которые вы хотите посмотреть, в одном месте — в своей библиотеке во вкладке Firefox.
 
 - **Добавление в один щелчок.** Откройте канал, плейлист или видео и нажмите кнопку на панели: каналы (вкладки «Видео», Shorts, «Трансляции» — на выбор) и плейлисты загружаются целиком. Можно вставить сразу список ссылок.
 - **Неразобранное и полка.** Новые видео попадают в «Неразобранное», нужные вы кладёте на «Полку».
@@ -61,6 +61,6 @@ YT Shelf собирает видео YouTube, которые вы хотите �
 ## Как опубликовать (после решения)
 
 1. Название — в `_locales/*/messages.json` (`extName`, `extShortName`, `shelfTitle`), лицензия — файл `LICENSE` в репозитории и `version.license` в `dev/amo-metadata.json`.
-2. `pwsh dev\sign.ps1 -Channel listed` — подпись listed с метаданными `dev/amo-metadata.json` (описание, категория, лицензия, ссылки). Формат метаданных сверить с документацией AMO API v5 перед отправкой.
+2. `pwsh dev\sign.ps1 -Channel listed` — подпись listed с метаданными `dev/amo-metadata.json` (описание, категория, лицензия, ссылки). web-ext 10 отправляет этот файл в AMO API как есть (`PUT /addons/addon/<id>/` вместе с `version.upload`, `lib/util/submit-addon.js`), поэтому формат — как у AMO API v5: `categories` — объект по приложениям (`{"firefox": ["photos-music-videos"]}`), `summary`, `description`, `homepage`, `support_url` — по языкам (`en-US`, `ru`), `version.license` — слаг (`MIT`, `MPL-2.0`, `Unlicense` …, проверено по документации 13.12.2026). Для первой listed-версии нужны категории, краткое описание и лицензия.
 3. Снимки — на странице дополнения в Developer Hub (Manage Listing → Images) или через API.
 4. Listed-версии проходят проверку AMO (автоматическую, иногда ручную) — от минут до нескольких дней.

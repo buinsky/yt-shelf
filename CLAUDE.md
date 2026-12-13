@@ -1,4 +1,4 @@
-# YT Shelf — расширение Firefox «полка видео YouTube»
+# Video Shelf for YouTube (раньше YT Shelf) — расширение Firefox «полка видео YouTube»
 
 Перед работой прочитать: `README.md`, `docs/ТЗ.md`, `docs/архитектура.md`, `docs/youtube-данные.md`. Макет библиотеки — `docs/img/макет.png`.
 

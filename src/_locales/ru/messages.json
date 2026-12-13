@@ -1,8 +1,8 @@
 {
-  "extName": { "message": "YT Shelf — полка видео YouTube" },
-  "extShortName": { "message": "YT Shelf" },
+  "extName": { "message": "Video Shelf for YouTube" },
+  "extShortName": { "message": "Video Shelf" },
   "extDescription": { "message": "Полка для видео YouTube: каналы, плейлисты и отдельные видео с тегами, разбор новых видео, полоски просмотра. Данные хранятся только в браузере." },
-  "actionTitle": { "message": "Добавить на полку YT Shelf" },
+  "actionTitle": { "message": "Добавить на полку Video Shelf" },
   "locale": { "message": "ru", "description": "Язык форматов дат и чисел (тег BCP 47)" },
   "today": { "message": "сегодня" },
   "viewsForms": { "message": "просмотр|просмотра|просмотров|просмотра", "description": "Формы слова для 1, 2–4, 5+ и дробных чисел (one|few|many|other)" },
@@ -78,7 +78,7 @@
   "queueDetails": { "message": "Подробнее" },
   "hideTitle": { "message": "Скрыть" },
 
-  "shelfTitle": { "message": "YT Shelf — полка" },
+  "shelfTitle": { "message": "Video Shelf — полка" },
   "searchPlaceholder": { "message": "Поиск по названию, каналу, тегу" },
   "clear": { "message": "Очистить" },
   "searchTitle": { "message": "Поиск (Ctrl+F)" },
@@ -240,7 +240,7 @@
   "importMenu": { "message": "Загрузить полку из файла" },
   "exported": { "message": "Сохранено видео: $1" },
   "imported": { "message": "Из файла: новых видео $1, обновлено $2, новых тегов $3, новых источников $4" },
-  "importBad": { "message": "Это не файл полки YT Shelf" },
+  "importBad": { "message": "Это не файл полки Video Shelf" },
   "ok": { "message": "Понятно" },
 
   "trash": { "message": "Корзина" },

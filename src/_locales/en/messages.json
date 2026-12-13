@@ -1,8 +1,8 @@
 {
-  "extName": { "message": "YT Shelf — a shelf for YouTube videos" },
-  "extShortName": { "message": "YT Shelf" },
+  "extName": { "message": "Video Shelf for YouTube" },
+  "extShortName": { "message": "Video Shelf" },
   "extDescription": { "message": "A shelf for YouTube videos: channels, playlists and single videos with tags, an inbox for new videos, your own playlists and watch progress. Data stays in your browser." },
-  "actionTitle": { "message": "Add to YT Shelf" },
+  "actionTitle": { "message": "Add to Video Shelf" },
   "locale": { "message": "en", "description": "Language of date and number formats (BCP 47 tag)" },
   "today": { "message": "today" },
   "viewsForms": { "message": "view|views|views|views", "description": "Word forms for one|few|many|other" },
@@ -78,7 +78,7 @@
   "queueDetails": { "message": "Details" },
   "hideTitle": { "message": "Hide" },
 
-  "shelfTitle": { "message": "YT Shelf" },
+  "shelfTitle": { "message": "Video Shelf" },
   "searchPlaceholder": { "message": "Search by title, channel, tag" },
   "clear": { "message": "Clear" },
   "searchTitle": { "message": "Search (Ctrl+F)" },
@@ -240,7 +240,7 @@
   "importMenu": { "message": "Load shelf from a file" },
   "exported": { "message": "Videos saved: $1" },
   "imported": { "message": "From file: new videos $1, updated $2, new tags $3, new sources $4" },
-  "importBad": { "message": "This is not a YT Shelf file" },
+  "importBad": { "message": "This is not a Video Shelf file" },
   "ok": { "message": "Got it" },
 
   "trash": { "message": "Trash" },
