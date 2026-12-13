@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "description": "__MSG_extDescription__",
+  "version": "0.6.1",
+  "default_locale": "ru",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{51ad9ccc-cc36-4b3b-ad77-b1dbf9c095b6}",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
+  "permissions": ["storage", "unlimitedStorage"],
+  "host_permissions": ["*://www.youtube.com/*"],
+  "background": {
+    "scripts": ["shared/util.js", "shared/links.js", "shared/store.js", "shared/yt-extract.js", "background.js"]
+  },
+  "action": {
+    "default_title": "__MSG_actionTitle__",
+    "default_icon": "icons/icon.svg",
+    "default_popup": "popup/popup.html"
+  },
+  "content_scripts": [{
+    "matches": ["*://www.youtube.com/*"],
+    "js": ["shared/util.js", "shared/links.js", "shared/yt-extract.js", "content/youtube.js"],
+    "run_at": "document_idle"
+  }],
+  "icons": { "48": "icons/icon.svg", "96": "icons/icon.svg" }
+}

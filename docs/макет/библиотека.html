@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YT Shelf — макет окна библиотеки</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0f0f0f; --raised:#212121; --hover:#272727; --line:#303030;
+  --text:#f1f1f1; --muted:#aaa; --dim:#717171; --accent:#3ea6ff; --red:#ff0033;
+  --sel:rgba(62,166,255,.14);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/20px Roboto,"Segoe UI",Arial,sans-serif;
+  display:grid;grid-template:56px 1fr / 300px 1fr;grid-template-areas:"top top" "side main";overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+.ic{width:24px;height:24px;fill:currentColor;flex:none}
+.ic.s{width:20px;height:20px}
+.ic.xs{width:16px;height:16px}
+
+/* верхняя полоса */
+.top{grid-area:top;display:flex;align-items:center;gap:16px;padding:0 16px}
+.brand{display:flex;align-items:center;gap:10px;width:268px;font-size:18px;font-weight:500;letter-spacing:-.2px}
+.mockbadge{font-size:11px;line-height:16px;color:#ffca28;border:1px solid rgba(255,202,40,.45);border-radius:4px;padding:0 6px;font-weight:400;cursor:pointer}
+.search{flex:1;max-width:640px;margin:0 auto;display:flex;height:40px;position:relative}
+.search input{flex:1;min-width:0;background:#121212;border:1px solid var(--line);border-right:0;border-radius:40px 0 0 40px;padding:0 40px 0 18px;outline:none;font-size:16px}
+.search input:focus{border-color:#1c62b9}
+.search .clr{position:absolute;right:72px;top:4px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
+.search .clr:hover{background:var(--hover)}
+.search .sbtn{width:64px;border:1px solid var(--line);background:#222;border-radius:0 40px 40px 0;display:grid;place-items:center}
+.actions{display:flex;gap:8px;align-items:center}
+.pill{height:36px;padding:0 16px;border-radius:18px;background:var(--hover);display:inline-flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap}
+.pill:hover{background:#3f3f3f}
+.pill.primary{background:#f1f1f1;color:#0f0f0f}
+.pill.primary:hover{background:#d9d9d9}
+.pill.danger{color:#ff8a80}
+.iconbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+.iconbtn:hover{background:var(--hover)}
+
+/* левая колонка */
+.side{grid-area:side;display:flex;flex-direction:column;min-height:0;padding:4px 12px 12px;gap:6px;user-select:none}
+.row{display:flex;align-items:center;gap:12px;min-height:40px;padding:6px 12px;border-radius:10px;cursor:pointer;position:relative}
+.row:hover{background:var(--hover)}
+.row.on{background:var(--hover);font-weight:500}
+.row .nm{flex:1;min-width:0}
+.row .nm1,.row span.nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .cnt{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;font-weight:400}
+.row.drop{outline:2px solid var(--accent);outline-offset:-2px;background:var(--sel)}
+.row input.ren{width:100%;background:#121212;border:1px solid #1c62b9;border-radius:6px;padding:2px 8px;outline:none}
+.sec{display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--line);padding-top:10px}
+.sec.src{flex:0 1 auto;max-height:55%}
+.sec.tags{flex:1 1 0}
+.sec-h{display:flex;align-items:center;gap:6px;padding:2px 4px 6px 12px;font-size:16px;font-weight:500}
+.sec-h .t{flex:1}
+.sec-b{overflow:auto;min-height:0}
+.hint{font-size:12px;line-height:16px;color:var(--dim);padding:0 12px 6px}
+.ava{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:500;color:#fff;flex:none}
+.ava.plain{color:var(--muted)}
+.schips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.mini{font-size:12px;color:var(--muted);display:flex;gap:4px;align-items:center;cursor:pointer;font-weight:400}
+.mini input{margin:0;accent-color:var(--accent)}
+.mini.sub2{padding:0 12px 6px;color:var(--dim)}
+.smallbtn{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
+.smallbtn:hover{background:var(--hover);color:var(--text)}
+.link{color:var(--accent);font-size:13px;font-weight:400}
+.link:hover{text-decoration:underline}
+.tdot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.row.tag.inc{background:color-mix(in srgb,var(--c) 22%,transparent);font-weight:500}
+.row.tag.exc .nm{text-decoration:line-through;color:var(--muted)}
+.neg{font-size:11px;font-weight:700;color:#ff6e6e;border:1px solid rgba(255,110,110,.5);border-radius:4px;padding:0 4px;line-height:16px}
+.spin{width:14px;height:14px;border:2px solid #555;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* метки тегов */
+.chip{display:inline-flex;align-items:center;gap:2px;height:20px;padding:0 8px;border-radius:10px;font-size:12px;line-height:20px;font-weight:400;
+  background:color-mix(in srgb,var(--c) 24%,transparent);color:color-mix(in srgb,var(--c) 55%,white);white-space:nowrap}
+.chip.inh{background:transparent;border:1px dashed color-mix(in srgb,var(--c) 65%,transparent);line-height:18px}
+.chip .x{width:16px;height:16px;margin:0 -5px 0 0;border-radius:50%;display:none;place-items:center;color:inherit}
+.chip .x:hover{background:rgba(255,255,255,.2)}
+.card:hover .chip .x,.row:hover .chip .x{display:inline-grid}
+
+/* правая часть */
+.main{grid-area:main;display:flex;flex-direction:column;min-width:0;min-height:0}
+.bar{display:flex;align-items:center;gap:8px;padding:6px 24px 14px;flex-wrap:wrap;min-height:54px;user-select:none}
+.chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fchip{height:32px;border-radius:8px;background:var(--hover);padding:0 4px 0 12px;display:inline-flex;align-items:center;gap:6px;font-weight:500}
+.fchip .tdot{width:8px;height:8px}
+.fchip.exc{color:#ff8a80}
+.fchip button{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
+.fchip button:hover{background:#3f3f3f;color:var(--text)}
+.count{color:var(--muted);margin:0 4px}
+.spacer{flex:1}
+.tgl{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:8px;background:var(--hover);cursor:pointer;font-weight:500}
+.tgl input{margin:0;accent-color:var(--accent)}
+select{background:var(--hover);border:0;border-radius:8px;height:32px;padding:0 8px;font-weight:500;cursor:pointer}
+.scroll{flex:1;overflow:auto;padding:0 24px 96px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:36px 16px}
+.card{position:relative;border-radius:14px;cursor:pointer;user-select:none;transition:background .1s}
+.card.sel{background:var(--sel);box-shadow:0 0 0 6px var(--sel)}
+.thumb{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#272727}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.noimg{width:100%;height:100%;background:linear-gradient(135deg,#3a3a3a,#1b1b1b)}
+.card.sel .thumb{outline:3px solid var(--accent);outline-offset:-3px}
+.card.drop .thumb{outline:3px dashed var(--accent);outline-offset:-3px}
+.card.drop{background:var(--sel);box-shadow:0 0 0 6px var(--sel)}
+.dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.8);color:#fff;font-size:12px;font-weight:500;line-height:18px;padding:0 4px;border-radius:4px}
+.prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.35)}
+.prog i{display:block;height:100%;background:var(--red)}
+.chk{position:absolute;left:8px;top:8px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.45);display:none;place-items:center;color:#fff}
+.card:hover .chk,.grid.selmode .chk{display:grid}
+.card.sel .chk{background:var(--accent);border-color:var(--accent)}
+.meta{display:flex;gap:2px;padding-top:12px}
+.meta .txt{flex:1;min-width:0}
+.title{font-size:16px;line-height:22px;font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:44px}
+.sub{color:var(--muted);line-height:20px;margin-top:2px}
+.sub:first-of-type{margin-top:4px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block;margin:0 6px 1px 0}
+.more{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;opacity:0;flex:none;margin:-6px -8px 0 0}
+.card:hover .more{opacity:1}
+.more:hover{background:#3f3f3f}
+.ctags{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:80px 0;font-size:16px}
+.empty button{margin-top:16px}
+
+/* меню, подсказка, окна */
+.menu{position:fixed;z-index:50;background:#282828;border-radius:12px;padding:8px 0;min-width:250px;box-shadow:0 4px 32px rgba(0,0,0,.6);max-height:80vh;overflow:auto;user-select:none}
+.mi{display:flex;align-items:center;gap:14px;min-height:36px;padding:0 20px 0 16px;cursor:pointer;white-space:nowrap}
+.mi:hover{background:#3e3e3e}
+.mi.danger{color:#ff8a80}
+.mi .tdot{margin:0 -4px 0 0}
+.mcheck{width:20px;display:grid;place-items:center;flex:none;color:var(--accent)}
+.msep{height:1px;background:#3f3f3f;margin:8px 0}
+.mh{font-size:12px;color:var(--muted);padding:4px 16px}
+.sw{display:flex;gap:8px;padding:8px 16px;flex-wrap:wrap;max-width:260px}
+.sw b{width:22px;height:22px;border-radius:50%;cursor:pointer}
+.sw b.cur{box-shadow:0 0 0 2px #282828,0 0 0 4px #fff}
+.selbar{position:fixed;bottom:24px;left:calc(50% + 150px);transform:translateX(-50%);background:#282828;border-radius:28px;padding:6px 6px 6px 20px;display:flex;gap:6px;align-items:center;box-shadow:0 4px 32px rgba(0,0,0,.6);z-index:40;user-select:none}
+.selbar .n{font-weight:500;margin-right:8px;white-space:nowrap}
+.toast{position:fixed;left:24px;bottom:24px;background:#f1f1f1;color:#0f0f0f;border-radius:8px;padding:12px 16px;display:flex;gap:20px;align-items:center;z-index:60;max-width:560px;box-shadow:0 4px 24px rgba(0,0,0,.5)}
+.toast button{color:#065fd4;font-weight:500;white-space:nowrap}
+.back{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:70}
+.dlg{background:var(--raised);border-radius:12px;padding:24px;width:min(560px,92vw);max-height:88vh;overflow:auto;box-shadow:0 8px 48px rgba(0,0,0,.6)}
+.dlg h2{margin:0 0 12px;font-size:20px;font-weight:500}
+.dlg h3{margin:18px 0 6px;font-size:15px;font-weight:500}
+.dlg p,.dlg li{color:#ddd;line-height:21px}
+.dlg ul{padding-left:20px;margin:6px 0}
+.dlg label{display:block;color:var(--muted);font-size:13px;margin:14px 0 6px}
+.dlg input[type=text]{width:100%;height:40px;background:#121212;border:1px solid #3f3f3f;border-radius:8px;padding:0 12px;outline:none}
+.dlg input[type=text]:focus,.dlg textarea:focus{border-color:#1c62b9}
+.dlg textarea{width:100%;height:96px;resize:vertical;background:#121212;border:1px solid #3f3f3f;border-radius:8px;padding:8px 12px;outline:none;font-size:13px;line-height:19px}
+.kind{font-size:13px;color:var(--accent);margin-top:6px}
+.kind.bad{color:#ff8a80}
+.tagpick{display:flex;flex-wrap:wrap;gap:6px}
+.tagpick .chip{cursor:pointer;height:30px;padding:0 12px;border-radius:15px;font-size:13px;background:var(--hover);color:var(--muted)}
+.tagpick .chip.on{background:color-mix(in srgb,var(--c) 32%,transparent);color:#fff}
+.note{color:var(--muted)!important;font-size:13px;line-height:19px!important;margin:16px 0 0}
+.btns{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
+.keys{border-collapse:collapse;margin-top:4px}
+.keys td{padding:3px 16px 3px 0;color:#ddd}
+.keys td:first-child{white-space:nowrap}
+kbd{font:12px/18px Consolas,monospace;background:#333;border:1px solid #444;border-bottom-width:2px;border-radius:4px;padding:0 5px}
+.dl{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.dlrow{display:flex;gap:12px;align-items:center}
+.dlrow img{width:96px;border-radius:6px;flex:none}
+.dlrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dragGhost{position:fixed;top:-100px;left:-200px;background:var(--accent);color:#000;font-weight:500;padding:6px 14px;border-radius:16px}
+@media (max-width:900px){body{grid-template-columns:240px 1fr}.brand{width:auto}.selbar{left:50%}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#272727"/><rect x="6" y="7" width="4" height="13" rx="1" fill="#ff4e45"/><rect x="11.5" y="9" width="4" height="11" rx="1" fill="#3ea6ff"/><rect x="17" y="6.5" width="4" height="13.5" rx="1" fill="#ffca28" transform="rotate(10 19 20)"/><rect x="5" y="20.5" width="18" height="2" rx="1" fill="#f1f1f1"/></svg>
+    <span>YT Shelf</span>
+    <span class="mockbadge" id="mockBadge" title="Что это и как пользоваться">макет</span>
+  </div>
+  <div class="search">
+    <input id="q" type="search" placeholder="Поиск: название, канал, тег" autocomplete="off" spellcheck="false">
+    <button class="clr" id="qClear" title="Очистить" hidden><i data-ic="close"></i></button>
+    <button class="sbtn" id="qBtn" title="Поиск (Ctrl+F)"><i data-ic="search"></i></button>
+  </div>
+  <div class="actions">
+    <button class="pill primary" id="addBtn"><i data-ic="plus"></i>Добавить</button>
+    <button class="iconbtn" id="moreBtn" title="Ещё"><i data-ic="more"></i></button>
+    <button class="iconbtn" id="helpBtn" title="Как пользоваться"><i data-ic="help"></i></button>
+  </div>
+</header>
+
+<aside class="side" id="side">
+  <div class="row" id="allRow" data-scope="all"><i data-ic="grid"></i><span class="nm">Все видео</span><span class="cnt" id="allCnt"></span></div>
+  <section class="sec src">
+    <div class="sec-h">
+      <span class="t">Неразобранное</span>
+      <button class="smallbtn" id="addSrc" title="Добавить канал, плейлист или видео"><i data-ic="plus" data-c="s"></i></button>
+    </div>
+    <label class="mini sub2" title="Щелчок по источнику покажет все его видео, а не только неразобранные"><input type="checkbox" id="showSorted">показывать в источниках и разобранные</label>
+    <div class="sec-b" id="srcList"></div>
+  </section>
+  <section class="sec tags">
+    <div class="sec-h">
+      <span class="t">Теги</span>
+      <button class="link" id="tagReset" hidden>сбросить</button>
+      <button class="smallbtn" id="addTag" title="Новый тег"><i data-ic="plus" data-c="s"></i></button>
+    </div>
+    <div class="hint">щелчок — И · Alt+щелчок — НЕ · тег можно тянуть на видео и на источник</div>
+    <div class="sec-b" id="tagList"></div>
+  </section>
+</aside>
+
+<main class="main">
+  <div class="bar">
+    <div class="chips" id="chips"></div>
+    <span class="spacer"></span>
+    <label class="tgl"><input type="checkbox" id="hideWatched">Скрыть просмотренные</label>
+    <select id="sort" title="Сортировка">
+      <option value="new">Сначала новые</option>
+      <option value="old">Сначала старые</option>
+      <option value="added">Недавно добавленные</option>
+      <option value="title">По названию</option>
+      <option value="short">Сначала короткие</option>
+      <option value="long">Сначала длинные</option>
+    </select>
+  </div>
+  <div class="scroll" id="scroll"><div class="grid" id="grid"></div></div>
+</main>
+
+<div class="selbar" id="selbar" hidden>
+  <span class="n"></span>
+  <button class="pill" data-s="tags"><i data-ic="tag" data-c="s"></i>Теги</button>
+  <button class="pill" data-s="kept"><i data-ic="check" data-c="s"></i>Разобрано</button>
+  <button class="pill danger" data-s="del"><i data-ic="del" data-c="s"></i>Удалить</button>
+  <button class="iconbtn" data-s="clear" title="Снять выделение (Esc)"><i data-ic="close"></i></button>
+</div>
+<div class="menu" id="menu" hidden></div>
+<div class="toast" id="toast" hidden></div>
+<div class="back" id="modal" hidden></div>
+<div id="dragGhost"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+
+/* ---------- иконки ---------- */
+const IC = {
+  search:'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+  inbox:'M19 3H4.99C3.88 3 3 3.9 3 5l-.01 14c0 1.1.89 2 2 2H19c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 12h-4c0 1.66-1.35 3-3 3s-3-1.34-3-3H4.99V5H19v10z',
+  playlist:'M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm13-1v8l6-4z',
+  video:'M10 16.5l6-4.5-6-4.5v9zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z',
+  grid:'M4 11h5V5H4v6zm0 7h5v-6H4v6zm6 0h5v-6h-5v6zm6 0h5v-6h-5v6zm-6-7h5V5h-5v6zm6-6v6h5V5h-5z',
+  plus:'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
+  more:'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
+  play:'M8 5v14l11-7z',
+  check:'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+  close:'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+  tag:'M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z',
+  link:'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
+  eye:'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z',
+  reset:'M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z',
+  del:'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
+  edit:'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+  refresh:'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
+  open:'M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z',
+  help:'M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z',
+  file:'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z',
+};
+const ic = (n, c='') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+document.querySelectorAll('i[data-ic]').forEach(el => { el.outerHTML = ic(el.dataset.ic, el.dataset.c || ''); });
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => s.toLowerCase().replace(/ё/g, 'е');
+const pl = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
+
+/* ---------- данные примера (с YouTube 12.12.2026; полоски и теги придуманы) ---------- */
+const PALETTE = ['#3ea6ff','#2ba640','#26c6da','#ff8c1a','#f06292','#ffca28','#ab47bc','#9e9e9e','#ef5350','#8d6e63','#7986cb','#d4e157'];
+let TAGS = [
+  {id:'t1', name:'blender',        color:'#3ea6ff'},
+  {id:'t2', name:'уроки',          color:'#2ba640'},
+  {id:'t3', name:'моделирование',  color:'#26c6da'},
+  {id:'t4', name:'риггинг',        color:'#ff8c1a'},
+  {id:'t5', name:'персонажи',      color:'#f06292'},
+  {id:'t6', name:'рендер',         color:'#ffca28'},
+  {id:'t7', name:'нейросети',      color:'#ab47bc'},
+  {id:'t8', name:'новости',        color:'#9e9e9e'},
+  {id:'t9', name:'смотреть позже', color:'#ef5350'},
+];
+let SOURCES = [
+  {id:'s1', kind:'channel',  name:'Danil Gryzlov', url:'https://www.youtube.com/@dgryzlovart', tags:['t1'], color:'#8e24aa'},
+  {id:'s2', kind:'channel',  name:'Blender Guru',  url:'https://www.youtube.com/@blenderguru', tags:['t1','t2'], color:'#ef6c00'},
+  {id:'s3', kind:'playlist', name:'Пончик (Blender Guru)', url:'https://www.youtube.com/playlist?list=…', tags:['t3']},
+  {id:'s4', kind:'videos',   name:'Отдельные видео', tags:[]},
+];
+const CH = {D:'Danil Gryzlov', B:'Blender Guru', C:'CG Boost'};
+// id, канал, название, длительность, просмотры, когда, источники, свои теги, полоска %
+const RAW = [
+ ['HLxSbc4Gbf0','D','Хуанг ушёл из NVIDIA, Blender 5.3 и GTA VI: 16 новостей CG за неделю | Пока ты рендерил №1','18:03','1,7 тыс.','3 нед. назад','s1','новости',0],
+ ['GuFaHhgpyhc','D','Что не так с новыми Винкс — и как бы сделал я. Переделываю Текну в 3D','23:38','4,6 тыс.','1 мес. назад','s1','персонажи',100],
+ ['NNw_J46tojA','D','Как сделать лицевой риг в Blender руками — без Rigify, Faceit и автогенераторов','19:37','10 тыс.','3 мес. назад','s1','риггинг,персонажи',52],
+ ['k1QDnb6ZGQQ','D','Как я создаю 3D-персонажей для мультфильмов в Blender | Полный процесс','10:55','7,7 тыс.','3 мес. назад','s1','персонажи',11],
+ ['3xo0yBrlEDs','D','ComfyUI для 3D-художников — полный гайд с нуля до продакшн-пайплайна (2026)','15:55','13 тыс.','8 мес. назад','s1','нейросети',0],
+ ['UMFi2DR95T4','D','Как выбрать лучшую нейросеть для 3D? Тестирую 10 на одном персонаже','14:30','51 тыс.','8 мес. назад','s1','нейросети,персонажи',100],
+ ['nyPwaS5Na-Y','D','Создал 3D-персонажа с нуля за 1 день | Нейросети + Blender','10:09','8,9 тыс.','9 мес. назад','s1','',0],
+ ['8_WSqZI9mq4','D','КАК Я сделал рекламу для бренда ОДИН за 3 дня','14:17','3,9 тыс.','10 мес. назад','s1','',0],
+ ['6QK7XUqg4wI','D','Аватар 3: технический ШЕДЕВР или сюжетный ПРОВАЛ?','12:53','19 тыс.','11 мес. назад','s1','',0],
+ ['ZJ4qIS8I33I','D','КАК Я сделал Джуди из Зверополис в Blender – ПОЛНЫЙ процесс','16:45','22 тыс.','1 г. назад','s1','персонажи,смотреть позже',0],
+ ['rDB3ebdf-Q8','D','GEOMETRY NODES ДЛЯ ЛЕНИВЫХ: 10 ЭФФЕКТОВ ЗА 15 МИНУТ','15:53','11 тыс.','1 г. назад','s1','',0],
+ ['XfdtQFQx1E4','D','ЧЕСТНЫЙ обзор XP-PEN Artist ULTRA 16 для 3D-художников','12:22','4,8 тыс.','1 г. назад','s1','',0],
+ ['MxB3VQTaDWY','D','База по РЕНДЕРУ в Blender | 8 лайфхаков, как сделать крутую 3D-графику','12:07','22 тыс.','1 г. назад','s1','рендер',64],
+ ['nJy78cG2n28','D','Стоит ли учить 3D в 2025? | Что делать с ИИ?','12:44','42 тыс.','1 г. назад','s1','',0],
+ ['KvP8H2OL1YM','D','Стилизованный рендер в Blender 4.5 — полный гайд','14:42','20 тыс.','1 г. назад','s1','рендер,смотреть позже',0],
+ ['wKxaGtNtIAA','D','Как создать АВТО ЛИПСИНК для ВСЕГО в Blender','11:38','13 тыс.','1 г. назад','s1','',10],
+ ['46X75LlLz0g','D','Полный разбор физики в Blender: от ткани до огня','16:12','42 тыс.','1 г. назад','s1','',0],
+ ['LS55C8lVjCQ','D','Как сделать реалистичные волосы в Blender? Полный гайд','14:22','21 тыс.','1 г. назад','s1','',0],
+ ['4wxmKLDhsnQ','B','How to make a private jet in Blender','3:23:40','797 тыс.','1 мес. назад','s2','моделирование,смотреть позже',0],
+ ['qsmDdOi07fI','B','Я протестировал вирусные 3D-инструменты на базе ИИ','17:35','1,1 млн','2 мес. назад','s2','нейросети',100],
+ ['kBsVJSETydU','B','Как создать Backrooms в Blender','1:21:30','584 тыс.','3 мес. назад','s2','',0],
+ ['RwwFIpX7djc','B','Почему в Blender невозможно отрендерить карты Pokémon','10:27','843 тыс.','3 мес. назад','s2','',0],
+ ['ENnEYoUpFfU','B','Основы освещения в Blender','43:26','221 тыс.','7 мес. назад','s2','рендер',10],
+ ['z-Xl9tGqH14','B','Beginner Blender Tutorial (2026)','4:19:10','3,1 млн','10 мес. назад','s2','',0],
+ ['WobATxh3i-g','B','Основы освещения и рендеринга в Blender (Donut Finale)','32:57','131 тыс.','1 г. назад','s2,s3','',0],
+ ['_-QsGTL7pS0','B','Как разбрасывать в Blender 5.0 (Пончик, часть 7)','36:44','138 тыс.','1 г. назад','s2,s3','',0],
+ ['yxAqN8TzFbo','B','Базовый урок по UV-развертке в Blender (Donut, часть 6)','33:46','184 тыс.','1 г. назад','s2,s3','',0],
+ ['h30ZJQrb4s8','B','Урок по базовому текстурированию в Blender (Donut, часть 5)','31:54','198 тыс.','1 г. назад','s2,s3','',0],
+ ['5Xlu2zwbJd0','B','Учебник по базовым материалам Blender (Donut, часть 4)','33:33','240 тыс.','1 г. назад','s2,s3','',0],
+ ['9OA2asQdi_U','B','Учебник по основам органического моделирования в Blender (Donut, часть 3)','31:23','314 тыс.','1 г. назад','s2,s3','',64],
+ ['K1UyEdmSttQ','B','Учебник по основам моделирования в Blender (Donut, часть 2)','30:51','580 тыс.','1 г. назад','s2,s3','',100],
+ ['-tbSCMbJA6o','B','Урок по приготовлению пончика в Blender, часть 1 (2026)','28:30','1,4 млн','1 г. назад','s2,s3','',100],
+ ['kIW648Cfo18','B','10 Easy Ways to Render Faster in Blender','9:01','540 тыс.','1 г. назад','s2','рендер',0],
+ ['-rO1o5uzCOc','B','Starting Blender? Advice from a Pro','8:03','594 тыс.','1 г. назад','s2','',0],
+ ['L3vV8EU20Bc','C','Быстрый риггинг и позинг любой скульптуры в Blender #b3d','31:19','27 тыс.','3 мес. назад','s4','риггинг',35],
+ ['tcRF31ItRS8','C','Больше никаких проблем с 3D-глазами (Blender) #b3d','18:27','11 тыс.','5 мес. назад','s4','персонажи',0],
+ ['RsCNKHSRk_s','C','Качество рендеринга в Eevee: небольшие настройки, огромная разница #b3d','11:43','19 тыс.','6 мес. назад','s4','',0],
+ ['kBnFNPRJ4xc','C','Создание дымовых VFX: Blender против EmberGen','21:44','18 тыс.','1 мес. назад','s4','',0],
+];
+// то, что «найдёт» имитация импорта канала CG Boost (4 видео из них уже лежат в «Отдельных видео»)
+const PENDING_CG = [
+ ['YskV2R1e7FE','Снежное приключение | Арт-челлендж по 3D-графике в Blender ❄️','2:54','4,9 тыс.','1 дн. назад'],
+ ['oWE0Sqcd99s','Быстрые кинематографические эффекты в Blender (в реальном времени)','15:09','11 тыс.','7 дн. назад'],
+ ['J-Ic5-j8g4A','Лоу-поли каньон 02','42:40','22 тыс.','2 нед. назад'],
+ ['kBnFNPRJ4xc','Создание дымовых VFX: Blender против EmberGen','21:44','18 тыс.','1 мес. назад'],
+ ['XTRGahRzIns','Разборка трейлера Blender Launch Pad 2','23:37','16 тыс.','1 мес. назад'],
+ ['Al44RT9nVZg','Праздничная распродажа 2026 и челлендж Gift Factory','4:20','7,5 тыс.','2 мес. назад'],
+ ['q8Qt2mGGA3g','Blender Launch Pad 2 — начните свой путь в 3D #b3d','6:33','61 тыс.','2 мес. назад'],
+ ['L3vV8EU20Bc','Быстрый риггинг и позинг любой скульптуры в Blender #b3d','31:19','27 тыс.','3 мес. назад'],
+ ['tcRF31ItRS8','Больше никаких проблем с 3D-глазами (Blender) #b3d','18:27','11 тыс.','5 мес. назад'],
+ ['RsCNKHSRk_s','Качество рендеринга в Eevee: небольшие настройки, огромная разница #b3d','11:43','19 тыс.','6 мес. назад'],
+ ['gg1sOZqWJqo','Наложите текстуры на своего 3D-персонажа, не выходя из Blender #b3d','26:02','20 тыс.','7 мес. назад'],
+ ['BzqiSZOtyK0','Более быстрый и интуитивно понятный способ создания миров в Blender #b3d','7:18','13 тыс.','10 мес. назад'],
+ ['xCAKmNFqDYA','Прежде чем купить графический планшет для Blender… Посмотрите это!','18:04','99 тыс.','1 г. назад'],
+ ['VWRTINuHE7g','Стоит ли ещё изучать 3D-искусство? #b3d','14:39','14 тыс.','1 г. назад'],
+];
+
+let seq = 0, tagSeq = 20, srcSeq = 4;
+const tagIdByName = n => TAGS.find(t => t.name === n).id;
+let videos = RAW.map((r, i) => ({
+  id:r[0], channel:CH[r[1]], title:r[2], dur:r[3], views:r[4], pub:r[5],
+  sources:r[6].split(','), tags:r[7] ? r[7].split(',').map(tagIdByName) : [], progress:r[8],
+  kept:false, deleted:false, order:i, added:++seq,
+}));
+
+/* ---------- состояние окна ---------- */
+const state = {scope:'inbox', showSorted:false, inc:new Set(), exc:new Set(), q:'', sort:'new',
+  hideWatched:false, sel:new Set(), last:null, edit:null, vis:[]};
+
+const byId = id => videos.find(v => v.id === id);
+const tagById = id => TAGS.find(t => t.id === id);
+const srcById = id => SOURCES.find(s => s.id === id);
+const isUnsorted = v => !v.tags.length && !v.kept;
+const live = () => videos.filter(v => !v.deleted);
+function inherited(v){ const s = new Set(); v.sources.forEach(id => { const src = srcById(id); if (src) src.tags.forEach(t => s.add(t)); }); return s; }
+function allTags(v){ const s = inherited(v); v.tags.forEach(t => s.add(t)); return s; }
+const UNIT = {'сек':0,'мин':0,'ч':0,'дн':1,'нед':7,'мес':30,'г':365};
+function days(v){ const m = /(\d+)\s*(сек|мин|ч|дн|нед|мес|г)/.exec(v.pub); return m ? +m[1] * UNIT[m[2]] : 0; }
+const secs = d => d.split(':').reduce((a, x) => a * 60 + +x, 0);
+const nextColor = () => PALETTE[TAGS.length % PALETTE.length];
+
+/* ---------- отмена ---------- */
+const hist = [];
+function snap(){ hist.push(JSON.stringify({videos, TAGS, SOURCES})); if (hist.length > 60) hist.shift(); }
+function undo(){
+  const s = hist.pop(); if (!s) { toast('Отменять нечего'); return; }
+  const o = JSON.parse(s); videos = o.videos; TAGS = o.TAGS; SOURCES = o.SOURCES;
+  if (!['all','inbox'].includes(state.scope) && !srcById(state.scope)) state.scope = 'inbox';
+  [...state.inc, ...state.exc].forEach(t => { if (!tagById(t)) { state.inc.delete(t); state.exc.delete(t); } });
+  render(); toast('Отменено');
+}
+
+/* ---------- отбор и сортировка ---------- */
+function visible(){
+  let vs = live();
+  if (state.scope === 'inbox') vs = vs.filter(isUnsorted);
+  else if (state.scope !== 'all') { vs = vs.filter(v => v.sources.includes(state.scope)); if (!state.showSorted) vs = vs.filter(isUnsorted); }
+  if (state.inc.size || state.exc.size) vs = vs.filter(v => {
+    const t = allTags(v);
+    for (const x of state.inc) if (!t.has(x)) return false;
+    for (const x of state.exc) if (t.has(x)) return false;
+    return true;
+  });
+  if (state.hideWatched) vs = vs.filter(v => !(v.progress >= 90));
+  const q = norm(state.q.trim());
+  if (q) { const words = q.split(/\s+/); vs = vs.filter(v => {
+    const hay = norm(v.title + ' ' + v.channel + ' ' + [...allTags(v)].map(t => tagById(t).name).join(' '));
+    return words.every(w => hay.includes(w));
+  }); }
+  const S = {
+    new:(a,b) => days(a) - days(b) || a.order - b.order,
+    old:(a,b) => days(b) - days(a) || b.order - a.order,
+    added:(a,b) => b.added - a.added,
+    title:(a,b) => a.title.localeCompare(b.title, 'ru'),
+    short:(a,b) => secs(a.dur) - secs(b.dur),
+    long:(a,b) => secs(b.dur) - secs(a.dur),
+  };
+  return vs.sort(S[state.sort]);
+}
+
+/* ---------- отрисовка ---------- */
+function chipHtml(tagId, kind, owner){
+  const t = tagById(tagId); if (!t) return '';
+  const x = kind === 'inh' ? '' : `<button class="x" data-x="${kind}:${owner}:${tagId}" title="Снять тег">${ic('close','xs')}</button>`;
+  const title = kind === 'inh' ? 'Тег источника: есть у всех его видео' : kind === 'src' ? 'Тег источника' : '';
+  return `<span class="chip ${kind === 'inh' ? 'inh' : ''}" style="--c:${t.color}"${title ? ` title="${title}"` : ''}>${esc(t.name)}${x}</span>`;
+}
+
+function renderSide(){
+  const lv = live();
+  $('#allRow').classList.toggle('on', state.scope === 'all');
+  $('#allCnt').textContent = lv.length;
+  $('#showSorted').checked = state.showSorted;
+  const un = lv.filter(isUnsorted).length;
+  let h = `<div class="row ${state.scope === 'inbox' ? 'on' : ''}" data-scope="inbox">${ic('inbox','s')}<span class="nm">Всё неразобранное</span><span class="cnt">${un}</span></div>`;
+  for (const s of SOURCES) {
+    const vs = lv.filter(v => v.sources.includes(s.id)), u = vs.filter(isUnsorted).length;
+    const ava = s.kind === 'channel'
+      ? `<span class="ava" style="background:${s.color}">${esc(s.name[0])}</span>`
+      : `<span class="ava plain">${ic(s.kind === 'playlist' ? 'playlist' : 'video','s')}</span>`;
+    const editing = state.edit && state.edit.kind === 'source' && state.edit.id === s.id;
+    const name = editing ? `<input class="ren" value="${esc(s.name)}">` : `<span class="nm1" title="${esc(s.name)}">${esc(s.name)}</span>`;
+    const chips = s.tags.map(t => chipHtml(t, 'src', s.id)).join('');
+    const cnt = s.loading
+      ? `<span class="spin"></span><span class="cnt">${s.found}</span>`
+      : `<span class="cnt" title="не разобрано ${u} из ${vs.length}">${state.showSorted ? vs.length : u}</span>`;
+    h += `<div class="row src ${state.scope === s.id ? 'on' : ''}" data-scope="${s.id}">${ava}<div class="nm">${name}${chips ? `<div class="schips">${chips}</div>` : ''}</div>${cnt}</div>`;
+  }
+  $('#srcList').innerHTML = h;
+
+  let t = '';
+  for (const tg of TAGS) {
+    const n = lv.filter(v => allTags(v).has(tg.id)).length;
+    const inc = state.inc.has(tg.id), exc = state.exc.has(tg.id);
+    const editing = state.edit && state.edit.kind === 'tag' && state.edit.id === tg.id;
+    const name = editing ? `<input class="ren" value="${esc(tg.name)}">` : `<span class="nm">${esc(tg.name)}</span>`;
+    t += `<div class="row tag ${inc ? 'inc' : ''} ${exc ? 'exc' : ''}" data-tag="${tg.id}" draggable="${editing ? 'false' : 'true'}" style="--c:${tg.color}" title="Щелчок — показать с этим тегом, Alt+щелчок — без него. Тяните на видео.">`
+       + `<span class="tdot"></span>${name}${exc ? '<span class="neg">НЕ</span>' : ''}${inc ? ic('check','xs') : ''}<span class="cnt">${n}</span></div>`;
+  }
+  if (state.edit && state.edit.kind === 'newtag') t += `<div class="row" style="--c:${nextColor()}"><span class="tdot"></span><input class="ren" placeholder="Новый тег"></div>`;
+  $('#tagList').innerHTML = t;
+  $('#tagReset').hidden = !(state.inc.size || state.exc.size);
+  const ren = $('#side input.ren'); if (ren) { ren.focus(); ren.select(); }
+}
+
+function renderBar(n){
+  let h = '';
+  const fchip = (inner, key, cls = '') => `<span class="fchip ${cls}">${inner}<button data-f="${key}" title="Убрать">${ic('close','xs')}</button></span>`;
+  if (state.scope !== 'all') {
+    const s = srcById(state.scope);
+    const label = state.scope === 'inbox' ? 'Неразобранное' : s.name + (state.showSorted ? '' : ' · неразобранные');
+    h += fchip(`${state.scope === 'inbox' ? ic('inbox','xs') : ''}${esc(label)}`, 'scope');
+  }
+  state.inc.forEach(id => { const t = tagById(id); h += fchip(`<span class="tdot" style="--c:${t.color}"></span>${esc(t.name)}`, 'inc:' + id); });
+  state.exc.forEach(id => { const t = tagById(id); h += fchip(`без: ${esc(t.name)}`, 'exc:' + id, 'exc'); });
+  if (state.q.trim()) h += fchip(`«${esc(state.q.trim())}»`, 'q');
+  const any = !!h;
+  h += `<span class="count">${n} видео</span>`;
+  if (any) h += `<button class="link" data-f="all">сбросить всё</button>`;
+  $('#chips').innerHTML = h;
+}
+
+function cardHtml(v, showDot){
+  const inh = inherited(v);
+  const chips = v.tags.map(t => chipHtml(t, 'own', v.id)).join('') + [...inh].filter(t => !v.tags.includes(t)).map(t => chipHtml(t, 'inh', v.id)).join('');
+  const prog = v.progress > 0 ? `<div class="prog"><i style="width:${v.progress}%"></i></div>` : '';
+  return `<div class="card" data-id="${v.id}" draggable="true">`
+    + `<div class="thumb"><img src="https://i.ytimg.com/vi/${v.id}/hq720.jpg" loading="lazy" draggable="false" alt="" onerror="thumbErr(this)">`
+    + `<span class="dur">${esc(v.dur)}</span>${prog}<span class="chk" title="Выделить">${ic('check','xs')}</span></div>`
+    + `<div class="meta"><div class="txt"><div class="title" title="${esc(v.title)}">${esc(v.title)}</div>`
+    + `<div class="sub">${showDot && isUnsorted(v) ? '<span class="dot" title="Не разобрано"></span>' : ''}${esc(v.channel)}</div>`
+    + `<div class="sub">▷ ${esc(v.views)} · ${esc(v.pub)}</div>`
+    + (chips ? `<div class="ctags">${chips}</div>` : '')
+    + `</div><button class="more" data-more="${v.id}" title="Действия">${ic('more','s')}</button></div></div>`;
+}
+window.thumbErr = img => {
+  if (!img.dataset.f) { img.dataset.f = '1'; img.src = img.src.replace('hq720', 'mqdefault'); }
+  else { const d = document.createElement('div'); d.className = 'noimg'; img.replaceWith(d); }
+};
+
+function renderGrid(){
+  const vs = visible();
+  state.vis = vs.map(v => v.id);
+  state.sel = new Set([...state.sel].filter(id => state.vis.includes(id)));
+  renderBar(vs.length);
+  const g = $('#grid');
+  g.classList.toggle('selmode', state.sel.size > 0);
+  if (!vs.length) {
+    const inboxEmpty = state.scope === 'inbox' && !state.q && !state.inc.size && !state.exc.size;
+    g.innerHTML = `<div class="empty">${inboxEmpty ? 'Всё разобрано 🎉' : 'Нет видео по этим условиям'}<br>${inboxEmpty ? '' : '<button class="pill" data-f="all">Сбросить фильтры</button>'}</div>`;
+    return;
+  }
+  const showDot = state.scope === 'all' || state.showSorted;
+  // карточки переиспользуются, чтобы превью не перезагружались при каждом щелчке
+  const nodes = vs.map(v => {
+    const html = cardHtml(v, showDot);
+    let c = cardCache.get(v.id);
+    if (!c || c.html !== html) {
+      const tpl = document.createElement('template'); tpl.innerHTML = html;
+      c = {html, el:tpl.content.firstElementChild}; cardCache.set(v.id, c);
+    }
+    c.el.classList.toggle('sel', state.sel.has(v.id));
+    c.el.classList.remove('drop');
+    return c.el;
+  });
+  g.replaceChildren(...nodes);
+}
+const cardCache = new Map();
+
+function renderSelbar(){
+  const n = state.sel.size, b = $('#selbar');
+  b.hidden = !n; if (n) b.querySelector('.n').textContent = `Выбрано: ${n}`;
+}
+function render(){ renderSide(); renderGrid(); renderSelbar(); }
+
+/* ---------- действия ---------- */
+function openVideo(id){
+  const v = byId(id);
+  toast(`Откроется на YouTube в новой вкладке: «${v.title.length > 60 ? v.title.slice(0, 60) + '…' : v.title}». В макете ничего не открывается.`);
+}
+async function copyLink(id){
+  const url = 'https://www.youtube.com/watch?v=' + id;
+  try { await navigator.clipboard.writeText(url); toast('Ссылка скопирована: ' + url); } catch { toast(url); }
+}
+function addTag(ids, tagId){
+  snap();
+  let n = 0, sorted = 0;
+  ids.forEach(id => { const v = byId(id); if (!v.tags.includes(tagId)) { if (isUnsorted(v)) sorted++; v.tags.push(tagId); n++; } });
+  const tn = tagById(tagId).name;
+  if (!n) { hist.pop(); toast(`Тег «${tn}» уже есть`); return; }
+  const inboxView = state.scope === 'inbox' || (srcById(state.scope) && !state.showSorted);
+  toast(`Тег «${tn}» → ${n} видео` + (sorted ? (inboxView ? ` · разобрано: ${sorted}, ушли из неразобранного` : ` · разобрано: ${sorted}`) : ''), true);
+  render();
+}
+function removeTag(ids, tagId){
+  snap();
+  ids.forEach(id => { const v = byId(id); v.tags = v.tags.filter(t => t !== tagId); });
+  const back = ids.filter(id => isUnsorted(byId(id))).length;
+  toast(`Тег «${tagById(tagId).name}» снят` + (back ? ` · вернулось в неразобранное: ${back}` : ''), true);
+  render();
+}
+function removeChip(key){
+  const [k, owner, tagId] = key.split(':');
+  if (k === 'own') removeTag([owner], tagId);
+  else if (k === 'src') { const s = srcById(owner); snap(); s.tags = s.tags.filter(t => t !== tagId); toast(`Тег «${tagById(tagId).name}» снят с источника «${s.name}» и его видео`, true); render(); }
+}
+function addSrcTag(sid, tagId){
+  const s = srcById(sid), tn = tagById(tagId).name;
+  if (s.tags.includes(tagId)) { toast(`У источника «${s.name}» уже есть тег «${tn}»`); return; }
+  snap(); s.tags.push(tagId);
+  const n = live().filter(v => v.sources.includes(sid)).length;
+  toast(`Тег «${tn}» добавлен источнику «${s.name}»: его получили ${n} видео, получат и новые при обновлении`, true);
+  render();
+}
+function deleteVideos(ids){
+  snap();
+  ids.forEach(id => { byId(id).deleted = true; });
+  state.sel.clear();
+  toast(`С полки удалено: ${ids.length} видео. При повторном импорте канала они не вернутся`, true);
+  render();
+}
+function markKept(ids, val){
+  snap();
+  let n = 0;
+  ids.forEach(id => { const v = byId(id); if (val ? isUnsorted(v) : (v.kept && !v.tags.length)) n++; v.kept = val; });
+  toast(val ? `Разобрано без тегов: ${n} видео` : `Возвращено в неразобранное: ${n} видео`, true);
+  if (val) state.sel.clear();
+  render();
+}
+function setProg(ids, p){ snap(); ids.forEach(id => { byId(id).progress = p; }); toast(p ? 'Отмечено просмотренным' : 'Просмотр сброшен', true); render(); }
+function toggleTag(id, alt){
+  if (alt) { if (state.exc.has(id)) state.exc.delete(id); else { state.exc.add(id); state.inc.delete(id); } }
+  else { if (state.inc.has(id)) state.inc.delete(id); else { state.inc.add(id); state.exc.delete(id); } }
+  render();
+}
+function deleteTag(id){
+  const t = tagById(id); snap();
+  const n = live().filter(v => allTags(v).has(id)).length;
+  TAGS = TAGS.filter(x => x.id !== id);
+  videos.forEach(v => { v.tags = v.tags.filter(x => x !== id); });
+  SOURCES.forEach(s => { s.tags = s.tags.filter(x => x !== id); });
+  state.inc.delete(id); state.exc.delete(id);
+  toast(`Тег «${t.name}» удалён (был у ${n} видео)`, true);
+  render();
+}
+function deleteSource(s){
+  snap();
+  let gone = 0, stay = 0;
+  videos.forEach(v => {
+    if (!v.sources.includes(s.id)) return;
+    v.sources = v.sources.filter(x => x !== s.id);
+    if (!v.sources.length && !v.deleted) { if (isUnsorted(v)) { v.deleted = true; gone++; } else stay++; }
+  });
+  SOURCES = SOURCES.filter(x => x.id !== s.id);
+  if (state.scope === s.id) state.scope = 'inbox';
+  toast(`Источник «${s.name}» удалён: неразобранные видео убраны с полки (${gone}), разобранные остались (${stay})`, true);
+  render();
+}
+function commitEdit(val){
+  const ed = state.edit; if (!ed) return;
+  state.edit = null; val = (val || '').trim();
+  if (ed.kind === 'newtag') {
+    if (val && !TAGS.some(t => norm(t.name) === norm(val))) { snap(); TAGS.push({id:'t' + (++tagSeq), name:val, color:nextColor()}); toast(`Тег «${val}» создан — перетащите его на видео или на источник`); }
+  } else if (ed.kind === 'tag') { const t = tagById(ed.id); if (t && val && val !== t.name) { snap(); t.name = val; } }
+  else if (ed.kind === 'source') { const s = srcById(ed.id); if (s && val && val !== s.name) { snap(); s.name = val; } }
+  render();
+}
+
+/* ---------- имитация импорта канала ---------- */
+function importCG(tags, note = ''){
+  let s = SOURCES.find(x => x.key === 'cg');
+  const isNew = !s;
+  if (!s) { s = {id:'s' + (++srcSeq), key:'cg', kind:'channel', name:'CG Boost', url:'https://www.youtube.com/@CGBoost', tags:[...tags], color:'#00897b'}; SOURCES.push(s); }
+  else tags.forEach(t => { if (!s.tags.includes(t)) s.tags.push(t); });
+  s.loading = true; s.found = 0; state.scope = s.id; state.sel.clear();
+  render();
+  const total = PENDING_CG.length;
+  const tm = setInterval(() => {
+    s.found = Math.min(total, s.found + 3); renderSide();
+    if (s.found < total) return;
+    clearInterval(tm); s.loading = false;
+    let nw = 0;
+    PENDING_CG.forEach((r, i) => {
+      const v = byId(r[0]);
+      if (v) { if (!v.sources.includes(s.id)) v.sources.push(s.id); v.order = i; }
+      else { videos.push({id:r[0], channel:'CG Boost', title:r[1], dur:r[2], views:r[3], pub:r[4], sources:[s.id], tags:[], progress:0, kept:false, deleted:false, order:i, added:++seq}); nw++; }
+    });
+    render();
+    toast(isNew ? `CG Boost: найдено ${total}, новых ${nw} — они в «Неразобранном». ${total - nw} уже были на полке и не задвоились.${note}` : `CG Boost обновлён: найдено ${total}, новых ${nw}.${note}`);
+  }, 280);
+}
+function urlKind(u){
+  u = u.trim();
+  if (!/youtube\.com|youtu\.be/i.test(u)) return '';
+  if (/\/playlist\?/i.test(u)) return 'playlist';
+  if (/watch\?|youtu\.be\/|\/shorts\//i.test(u)) return 'video';
+  if (/\/@[\w.\-]+|\/channel\/|\/c\//i.test(u)) return 'channel';
+  return '';
+}
+function submitAdd(text, tags){
+  const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const ks = lines.map(urlKind);
+  if (!ks.some(Boolean)) { toast('Нет ссылок на каналы, плейлисты или видео YouTube'); return; }
+  closeModal();
+  const isCG = i => ks[i] === 'channel' && /cgboost/i.test(lines[i]);
+  const cg = lines.some((l, i) => isCG(i)), rest = ks.filter((k, i) => k && !isCG(i)).length;
+  const note = rest ? ` Остальные ссылки (${rest}) в макете не загружаются — в расширении пойдут по очереди.` : '';
+  if (cg) importCG(tags, note);
+  else toast(`В макете загружается только канал CG Boost.${note}`);
+}
+
+/* ---------- меню ---------- */
+let menuBuild = null, menuPos = null;
+function openMenu(x, y, build, opt = {}){ menuBuild = build; menuPos = {x, y, opt}; drawMenu(); }
+function drawMenu(){
+  const m = $('#menu'), items = menuBuild();
+  m.innerHTML = items.map((it, i) => {
+    if (it === 'sep') return '<div class="msep"></div>';
+    if (it.header) return `<div class="mh">${esc(it.header)}</div>`;
+    if (it.swatches) return `<div class="sw">${PALETTE.map(c => `<b data-i="${i}" data-c="${c}" style="background:${c}" class="${c === it.cur ? 'cur' : ''}"></b>`).join('')}</div>`;
+    if (it.tag) return `<div class="mi" data-i="${i}"><span class="mcheck">${it.check ? ic('check','s') : ''}</span><span class="tdot" style="--c:${it.tag.color}"></span>${esc(it.tag.name)}</div>`;
+    return `<div class="mi ${it.danger ? 'danger' : ''}" data-i="${i}">${it.ic ? ic(it.ic,'s') : '<span class="ic s"></span>'}${esc(it.label)}</div>`;
+  }).join('');
+  m._items = items; m.hidden = false;
+  m.style.left = '0px'; m.style.top = '0px';
+  const r = m.getBoundingClientRect();
+  let {x, y, opt} = menuPos;
+  if (opt.above) y -= r.height + 8;
+  m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+}
+function closeMenu(){ $('#menu').hidden = true; menuBuild = null; }
+
+function tagItems(ids, header){
+  return [{header}, ...TAGS.map(t => {
+    const has = ids.every(id => byId(id).tags.includes(t.id));
+    return {tag:t, check:has, keep:true, act:() => has ? removeTag(ids, t.id) : addTag(ids, t.id)};
+  })];
+}
+function cardMenu(id, x, y){
+  const ids = state.sel.has(id) ? [...state.sel] : [id];
+  openMenu(x, y, () => {
+    const vs = ids.map(byId), one = ids.length === 1, items = [];
+    if (one) items.push({ic:'play', label:'Открыть на YouTube', act:() => openVideo(id)}, {ic:'link', label:'Копировать ссылку', act:() => copyLink(id)}, 'sep');
+    items.push(...tagItems(ids, one ? 'Свои теги' : `Свои теги — у выбранных (${ids.length})`), 'sep');
+    if (vs.some(isUnsorted)) items.push({ic:'check', label:'Разобрано — убрать из неразобранного', act:() => markKept(ids, true)});
+    else if (vs.some(v => v.kept && !v.tags.length)) items.push({ic:'inbox', label:'Вернуть в неразобранное', act:() => markKept(ids, false)});
+    items.push({ic:'eye', label:'Отметить просмотренным', act:() => setProg(ids, 100)}, {ic:'reset', label:'Сбросить просмотр', act:() => setProg(ids, 0)}, 'sep');
+    items.push({ic:'del', label:one ? 'Удалить с полки' : `Удалить с полки (${ids.length})`, danger:true, act:() => deleteVideos(ids)});
+    return items;
+  });
+}
+function tagMenu(id, x, y){
+  openMenu(x, y, () => {
+    const t = tagById(id);
+    return [
+      {ic:'tag', label:'Показать только этот тег', act:() => { state.inc = new Set([id]); state.exc.clear(); render(); }},
+      {ic:'close', label:state.exc.has(id) ? 'Убрать исключение' : 'Исключить (НЕ)', act:() => toggleTag(id, true)},
+      'sep',
+      {ic:'edit', label:'Переименовать', act:() => { state.edit = {kind:'tag', id}; render(); }},
+      {header:'Цвет'}, {swatches:true, cur:t.color, act:c => { snap(); t.color = c; render(); }},
+      'sep',
+      {ic:'del', label:'Удалить тег', danger:true, act:() => deleteTag(id)},
+    ];
+  });
+}
+function srcMenu(sid, x, y){
+  openMenu(x, y, () => {
+    const s = srcById(sid), items = [];
+    if (s.kind !== 'videos') items.push(
+      {ic:'refresh', label:'Обновить — догрузить новые видео', act:() => s.key === 'cg' ? importCG([]) : toast(`Обновление «${s.name}»: расширение прочитает страницу ${s.kind === 'channel' ? 'канала' : 'плейлиста'}, новые видео попадут в неразобранное, у старых обновятся полоски и названия`)},
+      {ic:'open', label:'Открыть на YouTube', act:() => toast('Откроется ' + s.url)}, 'sep');
+    items.push({header:'Теги источника — их получают все его видео'});
+    TAGS.forEach(t => { const has = s.tags.includes(t.id); items.push({tag:t, check:has, keep:true, act:() => { snap(); s.tags = has ? s.tags.filter(z => z !== t.id) : [...s.tags, t.id]; render(); }}); });
+    items.push('sep', {ic:'edit', label:'Переименовать', act:() => { state.edit = {kind:'source', id:sid}; render(); }});
+    if (s.kind !== 'videos') items.push({ic:'del', label:'Удалить источник', danger:true, act:() => deleteSource(s)});
+    return items;
+  });
+}
+
+/* ---------- подсказка и окна ---------- */
+let toastTm;
+function toast(msg, undoable){
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span>${undoable ? '<button data-undo>Вернуть</button>' : ''}`;
+  t.hidden = false; clearTimeout(toastTm);
+  toastTm = setTimeout(() => { t.hidden = true; }, undoable ? 7000 : 5000);
+}
+function openModal(html, mount){ const b = $('#modal'); b.innerHTML = `<div class="dlg">${html}</div>`; b.hidden = false; if (mount) mount(b.firstElementChild); }
+function closeModal(){ const b = $('#modal'); b.hidden = true; b.innerHTML = ''; }
+
+function openAdd(url = 'https://www.youtube.com/@CGBoost/videos'){
+  const picked = new Set(['t1']);
+  openModal(`<h2>Добавить на полку</h2>
+    <label for="addUrl">Ссылки на каналы, плейлисты или видео — одна или несколько, по одной в строке</label>
+    <textarea id="addUrl" spellcheck="false">${esc(url)}</textarea>
+    <div class="kind" id="addKind"></div>
+    <label>Теги для всех его видео (можно не выбирать)</label>
+    <div class="tagpick" id="addTags"></div>
+    <p class="note">Видео попадут в «Неразобранное», а канал или плейлист появится там источником. Теги источника получат все его видео, в том числе новые при обновлении. Каналы и плейлисты загружаются по очереди: расширение откроет каждый во вкладке, прокрутит до конца и закроет. То же окно — у кнопки расширения на панели Firefox (<a href="кнопка.html" target="_blank" style="color:var(--accent)">макет</a>). В этом макете загрузка имитируется для канала CG Boost.</p>
+    <div class="btns"><button class="pill" data-m="cancel">Отмена</button><button class="pill primary" data-m="ok">Добавить</button></div>`, dlg => {
+    const inp = dlg.querySelector('#addUrl'), kind = dlg.querySelector('#addKind'), tags = dlg.querySelector('#addTags');
+    const K1 = {channel:'Канал — все видео с вкладки «Видео»', playlist:'Плейлист — все его видео', video:'Одно видео — в «Отдельные видео»', '':'Не похоже на ссылку YouTube'};
+    const upd = () => {
+      const lines = inp.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean), ks = lines.map(urlKind);
+      if (lines.length <= 1) { const k = ks[0] || ''; kind.textContent = K1[k]; kind.classList.toggle('bad', !k); return; }
+      const c = k => ks.filter(x => x === k).length, bad = c('');
+      kind.textContent = [c('channel') && `каналов: ${c('channel')}`, c('playlist') && `плейлистов: ${c('playlist')}`, c('video') && `видео: ${c('video')}`].filter(Boolean).join(', ') + (bad ? ` · не распознано строк: ${bad}` : '');
+      kind.classList.toggle('bad', bad === lines.length);
+    };
+    const draw = () => { tags.innerHTML = TAGS.map(t => `<button class="chip ${picked.has(t.id) ? 'on' : ''}" style="--c:${t.color}" data-t="${t.id}">${esc(t.name)}</button>`).join(''); };
+    inp.addEventListener('input', upd); upd(); draw();
+    tags.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; picked.has(b.dataset.t) ? picked.delete(b.dataset.t) : picked.add(b.dataset.t); draw(); });
+    dlg.addEventListener('click', e => { const m = e.target.closest('[data-m]'); if (!m) return; if (m.dataset.m === 'cancel') closeModal(); else submitAdd(inp.value, [...picked]); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) submitAdd(inp.value, [...picked]); });
+    inp.focus(); inp.select();
+  });
+}
+function openDeleted(){
+  const ds = videos.filter(v => v.deleted);
+  openModal(`<h2>Удалённые с полки</h2>
+    <p class="note" style="margin-top:0">Полка помнит удалённые видео, чтобы повторный импорт канала не вернул их обратно. Вернуть можно здесь.</p>
+    <div class="dl">${ds.length ? ds.map(v => `<div class="dlrow"><img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt=""><span title="${esc(v.title)}">${esc(v.title)}</span><button class="pill" data-r="${v.id}">Вернуть</button></div>`).join('') : '<p class="note">Пока ничего не удалено.</p>'}</div>
+    <div class="btns"><button class="pill" data-m="cancel">Закрыть</button></div>`, dlg => {
+    dlg.addEventListener('click', e => {
+      const r = e.target.closest('[data-r]');
+      if (r) { snap(); byId(r.dataset.r).deleted = false; r.closest('.dlrow').remove(); render(); }
+      if (e.target.closest('[data-m]')) closeModal();
+    });
+  });
+}
+function openHelp(){
+  openModal(`<h2>Макет окна YT Shelf</h2>
+    <p>Это макет: данные — пример с каналов Danil Gryzlov, Blender Guru и CG Boost (полоски и теги придуманы). Ничего не сохраняется, видео не открываются. В расширении это окно откроется кнопкой на панели Firefox — отдельным окном, как «Библиотека» закладок.</p>
+    <h3>Как устроено</h3>
+    <ul>
+      <li><b>Неразобранное</b> — откуда пришли видео: каналы, плейлисты, отдельные видео. У источника могут быть теги — их получают все его видео (метки с пунктиром).</li>
+      <li>Видео <b>разобрано</b>, когда вы дали ему свой тег или отметили «Разобрано». Тогда оно уходит из «Неразобранного», но остаётся в «Все видео» и в тегах. Ненужное — удалите.</li>
+      <li><b>Теги</b> — перетащите тег на видео (или видео на тег); на источник — тег получат все его видео. Щелчок по тегу — фильтр «И», Alt+щелчок — «НЕ».</li>
+      <li><b>Видео</b> — щелчок открывает на YouTube. Галочка в углу превью или Ctrl+щелчок — выделить, Shift+щелчок — выделить подряд. Пока что-то выделено, щелчок выделяет. Правый щелчок или ⋮ — меню.</li>
+    </ul>
+    <h3>Клавиши</h3>
+    <table class="keys">
+      <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>поиск</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>выделить все видео на экране</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>снять выделение</td></tr>
+      <tr><td><kbd>Delete</kbd></td><td>удалить выделенные с полки</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>открыть выделенное видео</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>отменить</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>вставить ссылку YouTube — добавить на полку</td></tr>
+    </table>
+    <div class="btns"><button class="pill primary" data-m="cancel">Понятно</button></div>`, dlg => {
+    dlg.addEventListener('click', e => { if (e.target.closest('[data-m]')) closeModal(); });
+  });
+}
+
+/* ---------- события ---------- */
+$('#side').addEventListener('click', e => {
+  if (e.target.closest('input')) return;
+  const x = e.target.closest('[data-x]'); if (x) { removeChip(x.dataset.x); return; }
+  const r = e.target.closest('[data-scope]'); if (r) { state.scope = r.dataset.scope; state.sel.clear(); render(); return; }
+  const t = e.target.closest('[data-tag]'); if (t) { toggleTag(t.dataset.tag, e.altKey); }
+});
+$('#side').addEventListener('dblclick', e => {
+  const t = e.target.closest('[data-tag]'); if (t) { state.edit = {kind:'tag', id:t.dataset.tag}; render(); return; }
+  const s = e.target.closest('.row.src'); if (s) { state.edit = {kind:'source', id:s.dataset.scope}; render(); }
+});
+$('#side').addEventListener('keydown', e => {
+  if (!e.target.classList.contains('ren')) return;
+  e.stopPropagation();
+  if (e.key === 'Enter') commitEdit(e.target.value);
+  else if (e.key === 'Escape') { state.edit = null; render(); }
+});
+$('#side').addEventListener('focusout', e => { if (e.target.classList.contains('ren') && state.edit) commitEdit(e.target.value); });
+$('#showSorted').addEventListener('change', e => { state.showSorted = e.target.checked; render(); });
+$('#addSrc').addEventListener('click', () => openAdd());
+$('#addBtn').addEventListener('click', () => openAdd());
+$('#addTag').addEventListener('click', () => { state.edit = {kind:'newtag'}; render(); });
+$('#tagReset').addEventListener('click', () => { state.inc.clear(); state.exc.clear(); render(); });
+$('#helpBtn').addEventListener('click', openHelp);
+$('#mockBadge').addEventListener('click', openHelp);
+$('#moreBtn').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  openMenu(r.right - 260, r.bottom + 4, () => [
+    {ic:'file', label:'Экспорт полки в файл…', act:() => toast('Сохранится файл yt-shelf-2026-12-12.json — для резервной копии и переноса на другой компьютер')},
+    {ic:'file', label:'Импорт из файла…', act:() => toast('Полка из файла объединится с этой: теги и источники сложатся, полоска возьмётся более свежая')},
+    {ic:'del', label:`Удалённые видео (${videos.filter(v => v.deleted).length})…`, act:openDeleted},
+    'sep',
+    {ic:'open', label:'Макет кнопки на панели Firefox', act:() => window.open('кнопка.html', '_blank')},
+    {ic:'help', label:'Как пользоваться', act:openHelp},
+  ]);
+});
+
+const q = $('#q');
+q.addEventListener('input', () => { state.q = q.value; $('#qClear').hidden = !q.value; renderGrid(); renderSelbar(); });
+$('#qClear').addEventListener('click', () => { q.value = ''; state.q = ''; $('#qClear').hidden = true; renderGrid(); q.focus(); });
+$('#qBtn').addEventListener('click', () => q.focus());
+$('#sort').addEventListener('change', e => { state.sort = e.target.value; renderGrid(); });
+$('#hideWatched').addEventListener('change', e => { state.hideWatched = e.target.checked; renderGrid(); renderSelbar(); });
+
+$('.bar').addEventListener('click', e => {
+  const f = e.target.closest('[data-f]'); if (!f) return;
+  clearFilter(f.dataset.f);
+});
+function clearFilter(k){
+  if (k === 'all') { state.scope = 'all'; state.inc.clear(); state.exc.clear(); state.q = ''; q.value = ''; $('#qClear').hidden = true; }
+  else if (k === 'scope') state.scope = 'all';
+  else if (k === 'q') { state.q = ''; q.value = ''; $('#qClear').hidden = true; }
+  else { const [a, id] = k.split(':'); (a === 'inc' ? state.inc : state.exc).delete(id); }
+  render();
+}
+
+$('#scroll').addEventListener('click', e => {
+  const f = e.target.closest('[data-f]'); if (f) { clearFilter(f.dataset.f); return; }
+  const x = e.target.closest('[data-x]'); if (x) { removeChip(x.dataset.x); return; }
+  const more = e.target.closest('[data-more]');
+  if (more) { const r = more.getBoundingClientRect(); cardMenu(more.dataset.more, r.left - 220, r.bottom + 2); return; }
+  const card = e.target.closest('.card');
+  if (!card) { if (state.sel.size) { state.sel.clear(); render(); } return; }
+  const id = card.dataset.id, mod = e.ctrlKey || e.metaKey;
+  if (e.shiftKey && state.last && state.vis.includes(state.last)) {
+    const a = state.vis.indexOf(state.last), b = state.vis.indexOf(id);
+    if (!mod) state.sel.clear();
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) state.sel.add(state.vis[i]);
+  } else if (mod || e.target.closest('.chk') || state.sel.size) {
+    state.sel.has(id) ? state.sel.delete(id) : state.sel.add(id);
+    state.last = id;
+  } else { openVideo(id); return; }
+  render();
+});
+$('#scroll').addEventListener('scroll', () => { if (!$('#menu').hidden) closeMenu(); }, {passive:true});
+
+document.addEventListener('contextmenu', e => {
+  if (e.target.closest('input,textarea,#modal')) return;
+  const card = e.target.closest('.card'), tag = e.target.closest('.row.tag'), src = e.target.closest('.row.src');
+  if (card) { e.preventDefault(); cardMenu(card.dataset.id, e.clientX, e.clientY); }
+  else if (tag) { e.preventDefault(); tagMenu(tag.dataset.tag, e.clientX, e.clientY); }
+  else if (src) { e.preventDefault(); srcMenu(src.dataset.scope, e.clientX, e.clientY); }
+});
+$('#menu').addEventListener('click', e => {
+  const el = e.target.closest('[data-i]'); if (!el) return;
+  const it = $('#menu')._items[+el.dataset.i];
+  if (it.swatches) { closeMenu(); it.act(el.dataset.c); return; }
+  if (it.keep) { it.act(); drawMenu(); return; }
+  closeMenu(); it.act();
+});
+document.addEventListener('mousedown', e => { if (!$('#menu').hidden && !e.target.closest('#menu')) closeMenu(); }, true);
+$('#toast').addEventListener('click', e => { if (e.target.closest('[data-undo]')) { $('#toast').hidden = true; undo(); } });
+$('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') closeModal(); });
+$('#selbar').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  const ids = [...state.sel];
+  if (b.dataset.s === 'clear') { state.sel.clear(); render(); }
+  else if (b.dataset.s === 'del') deleteVideos(ids);
+  else if (b.dataset.s === 'kept') markKept(ids, true);
+  else if (b.dataset.s === 'tags') { const r = b.getBoundingClientRect(); openMenu(r.left, r.top, () => tagItems(ids, `Свои теги — у выбранных (${ids.length})`), {above:true}); }
+});
+
+document.addEventListener('keydown', e => {
+  const inInput = !!(e.target.matches && e.target.matches('input,select,textarea'));
+  const modal = !$('#modal').hidden;
+  if (e.key === 'Escape') {
+    if (!$('#menu').hidden) { closeMenu(); return; }
+    if (modal) { closeModal(); return; }
+    if (e.target === q) { q.blur(); return; }
+    if (state.sel.size) { state.sel.clear(); render(); }
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyF') { e.preventDefault(); q.focus(); q.select(); return; }
+  if (inInput || modal) return;
+  if (e.key === 'Delete' && state.sel.size) deleteVideos([...state.sel]);
+  else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyA') { e.preventDefault(); state.vis.forEach(id => state.sel.add(id)); render(); }
+  else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); undo(); }
+  else if (e.key === 'Enter' && state.sel.size === 1) openVideo([...state.sel][0]);
+});
+document.addEventListener('paste', e => {
+  if (e.target.matches && e.target.matches('input,textarea')) return;
+  const text = (e.clipboardData.getData('text') || '').trim();
+  if (urlKind(text)) { e.preventDefault(); openAdd(text); }
+});
+
+/* перетаскивание: тег → видео или источник; видео → тег; ссылка из браузера → «Добавить» */
+const T_TAG = 'application/x-yt-shelf-tag', T_VID = 'application/x-yt-shelf-videos';
+let dropEl = null;
+function setDrop(el){ if (dropEl === el) return; if (dropEl) dropEl.classList.remove('drop'); dropEl = el; if (el) el.classList.add('drop'); }
+function dropTarget(node, types){
+  const el = node.nodeType === 1 ? node : node.parentElement; if (!el) return null;
+  if (types.includes(T_TAG)) return el.closest('.card') || el.closest('.row.src');
+  if (types.includes(T_VID)) return el.closest('.row.tag');
+  return null;
+}
+document.addEventListener('dragstart', e => {
+  const el = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+  const tag = el.closest('.row.tag'), card = el.closest('.card');
+  if (tag) {
+    e.dataTransfer.setData(T_TAG, tag.dataset.tag);
+    e.dataTransfer.setData('text/plain', tagById(tag.dataset.tag).name);
+    e.dataTransfer.effectAllowed = 'copy';
+  } else if (card) {
+    const id = card.dataset.id, ids = state.sel.has(id) ? [...state.sel] : [id];
+    e.dataTransfer.setData(T_VID, JSON.stringify(ids));
+    e.dataTransfer.setData('text/plain', ids.map(i => 'https://www.youtube.com/watch?v=' + i).join('\n'));
+    e.dataTransfer.effectAllowed = 'copy';
+    if (ids.length > 1) { const g = $('#dragGhost'); g.textContent = `${ids.length} видео`; e.dataTransfer.setDragImage(g, 20, 16); }
+  }
+});
+document.addEventListener('dragover', e => {
+  const types = [...e.dataTransfer.types];
+  const t = dropTarget(e.target, types);
+  setDrop(t);
+  if (t) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+  else if (types.includes('text/uri-list') && !types.includes(T_VID) && !types.includes(T_TAG)) { e.preventDefault(); }
+});
+document.addEventListener('drop', e => {
+  const types = [...e.dataTransfer.types];
+  const t = dropTarget(e.target, types);
+  setDrop(null);
+  if (t) {
+    e.preventDefault();
+    if (types.includes(T_TAG)) {
+      const tagId = e.dataTransfer.getData(T_TAG);
+      if (t.classList.contains('card')) { const id = t.dataset.id; addTag(state.sel.has(id) ? [...state.sel] : [id], tagId); }
+      else addSrcTag(t.dataset.scope, tagId);
+    } else addTag(JSON.parse(e.dataTransfer.getData(T_VID)), t.dataset.tag);
+    return;
+  }
+  if (types.includes('text/uri-list') && !types.includes(T_VID) && !types.includes(T_TAG)) {
+    e.preventDefault();
+    const url = e.dataTransfer.getData('text/uri-list').split(/\r?\n/).find(l => l && !l.startsWith('#')) || '';
+    openAdd(url);
+  }
+});
+document.addEventListener('dragend', () => setDrop(null));
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) setDrop(null); });
+
+render();
+</script>
+</body>
+</html>

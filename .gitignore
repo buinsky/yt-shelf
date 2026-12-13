@@ -1,0 +1,8 @@
+# подписанные сборки и служебное web-ext
+dist/
+web-ext-artifacts/
+src/.amo-upload-uuid
+node_modules/
+
+# скриншоты YouTube с чужими превью — только локально
+docs/img/

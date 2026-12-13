@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YT Shelf — макет окна кнопки на панели</title>
+<style>
+:root{color-scheme:dark;--text:#f1f1f1;--muted:#aaa;--dim:#717171;--accent:#3ea6ff;--red:#ff0033;--hover:#272727;--line:#3f3f3f}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:#0f0f0f;color:var(--text);font:14px/20px Roboto,"Segoe UI",Arial,sans-serif;display:flex;flex-direction:column}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+.pin a{color:inherit;text-decoration:none}
+.ic{width:20px;height:20px;fill:currentColor;flex:none}
+.ic.xs{width:16px;height:16px}
+
+/* полоса выбора состояния — только для макета */
+.mockbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;background:#3a3000;color:#ffe08a;font-size:13px}
+.mockbar b{font-weight:500}
+.mockbar button{height:28px;padding:0 12px;border-radius:14px;background:rgba(255,255,255,.08);color:#ffe08a}
+.mockbar button.on{background:#ffe08a;color:#1a1500;font-weight:500}
+.mockbar a{color:#ffe08a;margin-left:auto}
+
+/* подобие окна Firefox */
+.ff{flex:1;display:flex;flex-direction:column;position:relative;min-height:0}
+.strip{height:40px;background:#1c1b22;display:flex;align-items:flex-end;padding:0 8px;gap:4px}
+.ftab{height:34px;width:240px;background:#42414d;border-radius:6px 6px 0 0;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12px;color:#fbfbfe;overflow:hidden;white-space:nowrap}
+.ftab i{width:16px;height:16px;border-radius:4px;background:#ff0033;flex:none}
+.toolbar{height:44px;background:#2b2a33;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid #0c0c0d}
+.tb{width:32px;height:32px;border-radius:4px;display:grid;place-items:center;color:#fbfbfe;opacity:.8}
+.url{flex:1;height:32px;background:#1c1b22;border-radius:4px;display:flex;align-items:center;padding:0 12px;color:#fbfbfe;font-size:14px;overflow:hidden;white-space:nowrap}
+.other{width:22px;height:22px;border-radius:5px;background:#52525e;opacity:.55;margin:0 5px}
+.ext{width:36px;height:32px;border-radius:4px;display:grid;place-items:center;position:relative}
+.ext:hover{background:#52525e}
+.ext.open{background:#5b5b66}
+.badge{position:absolute;right:0;bottom:1px;min-width:16px;height:14px;padding:0 3px;border-radius:7px;background:#3ea6ff;color:#000;font-size:10px;line-height:14px;font-weight:700;text-align:center}
+.page{flex:1;background:#0f0f0f;display:grid;place-items:center;color:#2e2e2e;font-size:44px;font-weight:700;text-align:center;padding:24px}
+
+/* само всплывающее окно (так Firefox показывает default_popup) */
+.panel{position:absolute;top:84px;width:400px;background:#212121;border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 8px 32px rgba(0,0,0,.7);z-index:5}
+.panel::before{content:"";position:absolute;top:-7px;right:var(--arrow,20px);width:14px;height:14px;background:#212121;transform:rotate(45deg);box-shadow:-1px -1px 0 rgba(255,255,255,.06)}
+.pin{position:relative;padding:14px 16px 16px;max-height:560px;overflow:auto}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ph .name{font-size:16px;font-weight:500;flex:1}
+.pill{height:32px;padding:0 14px;border-radius:16px;background:var(--hover);display:inline-flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap}
+.pill:hover{background:#3f3f3f}
+.primary{width:100%;height:40px;border-radius:20px;background:#f1f1f1;color:#0f0f0f;font-weight:500;margin-top:14px}
+.primary:hover{background:#d9d9d9}
+.primary:disabled{background:#3f3f3f;color:#888;cursor:default}
+.seg{display:flex;background:#121212;border-radius:10px;padding:3px;margin-bottom:14px}
+.seg button{flex:1;height:32px;border-radius:8px;color:var(--muted);font-weight:500}
+.seg button.on{background:#3a3a3a;color:var(--text)}
+.src{display:flex;gap:12px;align-items:flex-start}
+.ava{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:500;font-size:18px;color:#fff;flex:none}
+.ava.pl{border-radius:8px;background:#3a3a3a;color:var(--muted)}
+.t{font-size:15px;font-weight:500;line-height:20px}
+.s{color:var(--muted);font-size:13px;margin-top:2px}
+.on{color:#7bd389;font-size:13px;margin-top:4px}
+.vid{display:flex;gap:12px}
+.vid img{width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:#333}
+.vid .t{font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lbl{color:var(--muted);font-size:13px;margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:28px;padding:0 12px;border-radius:14px;font-size:13px;background:var(--hover);color:var(--muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.chip:hover{background:#333}
+.chip.on{background:color-mix(in srgb,var(--c) 32%,transparent);color:#fff}
+.chip.inh{background:transparent;border:1px dashed color-mix(in srgb,var(--c) 65%,transparent);color:color-mix(in srgb,var(--c) 55%,white);cursor:default}
+.chip.add{border:1px dashed #555;background:none}
+.chip input{width:110px;background:none;border:0;outline:none;color:var(--text)}
+.note{color:var(--dim);font-size:12px;line-height:17px;margin:10px 0 0}
+.link2{color:var(--accent);font-size:13px;display:inline-flex;align-items:center;gap:4px;margin-top:10px}
+.link2:hover{text-decoration:underline}
+textarea{width:100%;height:120px;resize:vertical;background:#121212;border:1px solid var(--line);border-radius:8px;padding:8px 10px;outline:none;font-size:13px;line-height:19px}
+textarea:focus{border-color:#1c62b9}
+.parsed{margin-top:8px;display:flex;flex-direction:column;gap:2px;max-height:160px;overflow:auto}
+.pr{display:flex;align-items:center;gap:8px;font-size:13px;min-height:26px;padding:0 4px;border-radius:6px}
+.pr .k{width:20px;display:grid;place-items:center;color:var(--muted)}
+.pr .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr .st{color:var(--dim);font-size:12px;white-space:nowrap}
+.pr.skip .n{color:var(--dim);text-decoration:line-through}
+.sum{font-size:12px;color:var(--muted);margin-top:6px}
+.empty{color:var(--muted);text-align:center;padding:18px 8px}
+.jobs{display:flex;flex-direction:column;gap:10px}
+.job{display:flex;gap:10px;align-items:center}
+.job .k{width:28px;height:28px;border-radius:50%;background:#333;display:grid;place-items:center;flex:none;color:var(--muted)}
+.job .b{flex:1;min-width:0}
+.job .n{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job .st{font-size:12px;color:var(--muted)}
+.job .st.ok{color:#7bd389}
+.bar{height:4px;border-radius:2px;background:#333;margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .25s}
+.done{background:rgba(123,211,137,.1);color:#bfe9c6;border-radius:8px;padding:10px 12px;margin-top:12px;font-size:13px;line-height:18px}
+.row2{display:flex;gap:8px;margin-top:14px}
+.row2 .pill{flex:1;justify-content:center;height:36px;border-radius:18px}
+.spin{width:14px;height:14px;border:2px solid #555;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;display:inline-block;vertical-align:-2px;margin-right:4px}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="mockbar" id="mockbar">
+  <b>Макет.</b> Открытая страница:
+  <button data-page="channel" class="on">канал</button>
+  <button data-page="channelOn">канал уже на полке</button>
+  <button data-page="playlist">плейлист</button>
+  <button data-page="video">видео</button>
+  <button data-page="other">не YouTube</button>
+  <a href="библиотека.html" target="_blank">макет окна полки ↗</a>
+</div>
+
+<div class="ff" id="ff">
+  <div class="strip"><div class="ftab"><i></i><span id="tabTitle"></span></div></div>
+  <div class="toolbar">
+    <span class="tb">←</span><span class="tb">→</span><span class="tb">⟳</span>
+    <div class="url" id="url"></div>
+    <span class="other"></span><span class="other"></span><span class="other"></span>
+    <button class="ext open" id="ext" title="YT Shelf">
+      <svg viewBox="0 0 28 28" width="22" height="22" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#272727"/><rect x="6" y="7" width="4" height="13" rx="1" fill="#ff4e45"/><rect x="11.5" y="9" width="4" height="11" rx="1" fill="#3ea6ff"/><rect x="17" y="6.5" width="4" height="13.5" rx="1" fill="#ffca28" transform="rotate(10 19 20)"/><rect x="5" y="20.5" width="18" height="2" rx="1" fill="#f1f1f1"/></svg>
+      <span class="badge" id="badge" hidden></span>
+    </button>
+    <span class="other"></span><span class="other"></span>
+    <span class="tb">≡</span>
+  </div>
+  <div class="page" id="page"></div>
+  <div class="panel" id="panel"><div class="pin" id="pin"></div></div>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IC = {
+  open:'M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z',
+  playlist:'M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm13-1v8l6-4z',
+  video:'M10 16.5l6-4.5-6-4.5v9zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z',
+  channel:'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+  check:'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+  plus:'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
+  skip:'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9A7.902 7.902 0 0 1 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1A7.902 7.902 0 0 1 20 12c0 4.42-3.58 8-8 8z',
+};
+const ic = (n, c='') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+
+/* те же теги, что в макете окна полки */
+const TAGS = [
+  {id:'t1', name:'blender', color:'#3ea6ff'}, {id:'t2', name:'уроки', color:'#2ba640'},
+  {id:'t3', name:'моделирование', color:'#26c6da'}, {id:'t4', name:'риггинг', color:'#ff8c1a'},
+  {id:'t5', name:'персонажи', color:'#f06292'}, {id:'t6', name:'рендер', color:'#ffca28'},
+  {id:'t7', name:'нейросети', color:'#ab47bc'}, {id:'t8', name:'новости', color:'#9e9e9e'},
+  {id:'t9', name:'смотреть позже', color:'#ef5350'},
+];
+const PALETTE = ['#3ea6ff','#2ba640','#26c6da','#ff8c1a','#f06292','#ffca28','#ab47bc','#9e9e9e','#ef5350','#8d6e63','#7986cb','#d4e157'];
+/* что уже лежит на полке (как в макете окна полки) */
+const SHELF_CHANNELS = {'@dgryzlovart':{name:'Danil Gryzlov', count:89, tags:['t1']}, '@blenderguru':{name:'Blender Guru', count:16, tags:['t1','t2']}};
+const SHELF_VIDEOS = {'NNw_J46tojA':'Как сделать лицевой риг в Blender руками', 'GuFaHhgpyhc':'Что не так с новыми Винкс', 'L3vV8EU20Bc':'Быстрый риггинг и позинг любой скульптуры'};
+const KNOWN = {'@cgboost':'CG Boost', '@dgryzlovart':'Danil Gryzlov', '@blenderguru':'Blender Guru'};
+
+const PAGES = {
+  channel:  {url:'www.youtube.com/@cgboost/videos', tab:'CG Boost - YouTube', kind:'channel', handle:'@cgboost', title:'CG Boost', sub:'Канал @cgboost · все видео с вкладки «Видео»', color:'#00897b', total:120, page:'Страница канала CG Boost'},
+  channelOn:{url:'www.youtube.com/@dgryzlovart/videos', tab:'Danil Gryzlov - YouTube', kind:'channel', handle:'@dgryzlovart', title:'Danil Gryzlov', sub:'Канал @dgryzlovart · все видео с вкладки «Видео»', color:'#8e24aa', total:92, page:'Страница канала Danil Gryzlov'},
+  playlist: {url:'www.youtube.com/playlist?list=PLjEaoINr3zgEq…', tab:'Пончик 2026 - YouTube', kind:'playlist', title:'Пончик 2026', sub:'Плейлист · Blender Guru · 8 видео', total:8, page:'Страница плейлиста'},
+  video:    {url:'www.youtube.com/watch?v=gg1sOZqWJqo', tab:'Наложите текстуры… - YouTube', kind:'video', id:'gg1sOZqWJqo', title:'Наложите текстуры на своего 3D-персонажа, не выходя из Blender #b3d', sub:'CG Boost · 26:02', channel:'CG Boost', page:'Страница видео'},
+  other:    {url:'habr.com/ru/articles/…', tab:'Хабр', kind:null, page:'Не YouTube'},
+};
+
+const S = {page:'channel', tab:'page', tags:new Set(), list:'', jobs:null, open:true, newTag:false, added:{}};
+
+/* ---------- разбор ссылок ---------- */
+const RE_YT = /(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\/[^\s<>"'()\[\]]+/gi;
+function classify(u){
+  let m;
+  if ((m = /youtu\.be\/([\w-]{11})/i.exec(u)) || (m = /[?&]v=([\w-]{11})/.exec(u))) return {kind:'video', id:m[1], key:'v:' + m[1]};
+  if ((m = /\/shorts\/([\w-]{11})/i.exec(u))) return {kind:'shorts', id:m[1], key:'s:' + m[1]};
+  if ((m = /[?&]list=([\w-]+)/.exec(u))) return {kind:'playlist', id:m[1], key:'p:' + m[1]};
+  if ((m = /\/(@[\w.\-]+)/.exec(u))) return {kind:'channel', id:m[1].toLowerCase(), key:'c:' + m[1].toLowerCase()};
+  if ((m = /\/(channel\/UC[\w-]{22}|c\/[^/?#\s]+|user\/[^/?#\s]+)/i.exec(u))) return {kind:'channel', id:m[1], key:'c:' + m[1].toLowerCase()};
+  return null;
+}
+function parseLinks(text){
+  const items = [], seen = new Set();
+  let bad = 0;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const found = line.match(RE_YT) || [];
+    let ok = false;
+    for (const u of found) {
+      const it = classify(u); if (!it) continue;
+      ok = true;
+      if (seen.has(it.key)) continue;
+      seen.add(it.key); items.push(it);
+    }
+    if (!ok) bad++;
+  }
+  for (const it of items) {
+    if (it.kind === 'channel') { const sh = SHELF_CHANNELS[it.id]; it.name = KNOWN[it.id] || it.id; it.st = sh ? 'уже на полке — обновится' : 'новый канал'; }
+    else if (it.kind === 'video') { it.name = SHELF_VIDEOS[it.id] || 'видео ' + it.id; it.st = SHELF_VIDEOS[it.id] ? 'уже на полке — добавятся теги' : 'новое видео'; }
+    else if (it.kind === 'playlist') { it.name = 'плейлист ' + it.id.slice(0, 10) + '…'; it.st = 'новый плейлист'; }
+    else { it.name = 'Shorts ' + it.id; it.st = 'Shorts — позже'; it.skip = true; }
+  }
+  return {items, bad};
+}
+const SAMPLE = `https://www.youtube.com/@cgboost/videos
+https://www.youtube.com/@blenderguru
+https://youtu.be/NNw_J46tojA
+посмотреть: https://www.youtube.com/watch?v=xCAKmNFqDYA&t=120s
+https://www.youtube.com/playlist?list=PLjEaoINr3zgEq3zR5r1yD6uEpRk3mXb1Z
+https://www.youtube.com/shorts/Ab3dE5fGh7k
+просто строка без ссылки`;
+
+/* ---------- отрисовка ---------- */
+function tagChips(extraInh = []){
+  let h = extraInh.map(id => { const t = TAGS.find(x => x.id === id); return `<span class="chip inh" style="--c:${t.color}" title="Тег источника — есть у всех его видео">${esc(t.name)}</span>`; }).join('');
+  h += TAGS.filter(t => !extraInh.includes(t.id)).map(t => `<button class="chip ${S.tags.has(t.id) ? 'on' : ''}" style="--c:${t.color}" data-t="${t.id}">${S.tags.has(t.id) ? ic('check','xs') : ''}${esc(t.name)}</button>`).join('');
+  h += S.newTag ? `<span class="chip add"><input id="newTag" placeholder="новый тег"></span>` : `<button class="chip add" data-newtag>${ic('plus','xs')}тег</button>`;
+  return `<div class="chips">${h}</div>`;
+}
+function head(){
+  return `<div class="ph"><svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#303030"/><rect x="6" y="7" width="4" height="13" rx="1" fill="#ff4e45"/><rect x="11.5" y="9" width="4" height="11" rx="1" fill="#3ea6ff"/><rect x="17" y="6.5" width="4" height="13.5" rx="1" fill="#ffca28" transform="rotate(10 19 20)"/><rect x="5" y="20.5" width="18" height="2" rx="1" fill="#f1f1f1"/></svg>`
+    + `<span class="name">YT Shelf</span><a class="pill" href="библиотека.html" target="_blank" title="Открыть окно полки">${ic('open','xs')}Открыть полку</a></div>`;
+}
+function pageTab(){
+  const P = PAGES[S.page];
+  if (!P.kind) return `<div class="empty">На этой странице нет видео YouTube.<br><button class="link2" data-tab="list">Добавить по списку ссылок →</button></div>`;
+  if (P.kind === 'video') {
+    const added = S.added[P.id];
+    return `<div class="vid"><img src="https://i.ytimg.com/vi/${P.id}/mqdefault.jpg" alt=""><div><div class="t">${esc(P.title)}</div><div class="s">${esc(P.sub)}</div>`
+      + (added ? `<div class="on">✓ На полке, в «Отдельные видео»</div>` : '') + `</div></div>`
+      + `<div class="lbl">${added ? 'Теги видео — меняются сразу' : 'Теги'}</div>${tagChips()}`
+      + (added ? '' : `<button class="primary" data-add="page">Добавить видео</button>`)
+      + `<button class="link2" data-goto="channel">${ic('channel','xs')}Добавить весь канал ${esc(P.channel)}</button>`;
+  }
+  const sh = P.kind === 'channel' && SHELF_CHANNELS[P.handle];
+  const ava = P.kind === 'channel' ? `<span class="ava" style="background:${P.color}">${esc(P.title[0])}</span>` : `<span class="ava pl">${ic('playlist')}</span>`;
+  return `<div class="src">${ava}<div><div class="t">${esc(P.title)}</div><div class="s">${esc(P.sub)}</div>`
+    + (sh ? `<div class="on">На полке: ${sh.count} видео · обновлено 12.12</div>` : '') + `</div></div>`
+    + `<div class="lbl">${sh ? 'Теги канала — получат все его видео (пунктир — уже есть)' : `Теги для всех видео ${P.kind === 'channel' ? 'канала' : 'плейлиста'}`}</div>${tagChips(sh ? sh.tags : [])}`
+    + `<button class="primary" data-add="page">${sh ? 'Обновить — догрузить новые видео' : P.kind === 'channel' ? 'Добавить канал на полку' : 'Добавить плейлист на полку'}</button>`
+    + `<p class="note">Расширение прокрутит эту страницу до конца, пока YouTube подгружает видео. Окно можно закрыть — загрузка продолжится, ход виден на значке. Видео попадут в «Неразобранное».</p>`;
+}
+function parsedHtml(){
+  const {items, bad} = parseLinks(S.list);
+  if (!S.list.trim()) return `<button class="link2" data-sample>Вставить пример</button>`;
+  const ok = items.filter(i => !i.skip);
+  const k = {channel:'channel', playlist:'playlist', video:'video', shorts:'skip'};
+  const rows = items.map(i => `<div class="pr ${i.skip ? 'skip' : ''}"><span class="k">${ic(k[i.kind],'xs')}</span><span class="n" title="${esc(i.name)}">${esc(i.name)}</span><span class="st">${esc(i.st)}</span></div>`).join('');
+  const by = ok.reduce((a, i) => (a[i.kind]++, a), {channel:0, playlist:0, video:0});
+  const parts = [by.channel && `каналов: ${by.channel}`, by.playlist && `плейлистов: ${by.playlist}`, by.video && `видео: ${by.video}`].filter(Boolean).join(', ');
+  return (rows ? `<div class="parsed">${rows}</div>` : '') + `<div class="sum">${parts || 'нечего добавлять'}${bad ? ` · строк без ссылки YouTube: ${bad}` : ''}</div>`;
+}
+function addBtnState(){
+  const n = parseLinks(S.list).items.filter(i => !i.skip).length;
+  return {n, text:n ? `Добавить (${n})` : 'Добавить'};
+}
+function listTab(){
+  const b = addBtnState();
+  return `<textarea id="links" placeholder="Вставьте ссылки на каналы, плейлисты и видео — по одной в строке или вперемешку с текстом" spellcheck="false">${esc(S.list)}</textarea>`
+    + `<div id="parsedBox">${parsedHtml()}</div>`
+    + `<div class="lbl">Теги для всех</div>${tagChips()}`
+    + `<button class="primary" id="addList" data-add="list" ${b.n ? '' : 'disabled'}>${b.text}</button>`
+    + `<p class="note">Видео добавляются сразу. Каналы и плейлисты — по очереди: расширение откроет каждый во вкладке, прокрутит до конца и закроет. Дубли не появятся: что уже на полке, только обновится.</p>`;
+}
+function jobsView(){
+  const J = S.jobs;
+  const rows = J.items.map(j => {
+    const k = j.kind === 'channel' ? 'channel' : j.kind === 'playlist' ? 'playlist' : 'video';
+    let st;
+    if (j.state === 'wait') st = `<div class="st">в очереди</div>`;
+    else if (j.state === 'run') st = `<div class="st"><span class="spin"></span>загружаю… найдено ${j.found}</div><div class="bar"><i style="width:${Math.round(j.found / j.total * 100)}%"></i></div>`;
+    else st = `<div class="st ok">✓ ${j.kind === 'video' ? (j.wasOn ? 'уже было, теги добавлены' : 'добавлено') : `найдено ${j.total}, новых ${j.fresh}`}</div>`;
+    return `<div class="job"><span class="k">${ic(k,'xs')}</span><div class="b"><div class="n">${esc(j.name)}</div>${st}</div></div>`;
+  }).join('');
+  const done = J.items.every(j => j.state === 'done');
+  const total = J.items.reduce((a, j) => a + (j.state === 'done' ? (j.kind === 'video' ? (j.wasOn ? 0 : 1) : j.fresh) : 0), 0);
+  const tn = [...J.tags].map(id => TAGS.find(t => t.id === id).name);
+  return `<div class="lbl" style="margin-top:0">${done ? 'Готово' : 'Добавляю на полку'}${tn.length ? ` · теги: ${esc(tn.join(', '))}` : ''}</div><div class="jobs">${rows}</div>`
+    + (done ? `<div class="done">Новых видео на полке: ${total}. Они в «Неразобранном» — разберите их в окне полки.</div>` : '')
+    + `<div class="row2">${done ? `<button class="pill" data-back>Добавить ещё</button>` : `<button class="pill" data-stop>Остановить</button>`}<a class="pill" href="библиотека.html" target="_blank">Открыть полку</a></div>`
+    + (done ? '' : `<p class="note">Окно можно закрыть: загрузка продолжится, число найденных — на значке расширения.</p>`);
+}
+function render(){
+  const P = PAGES[S.page];
+  $('#url').textContent = P.url; $('#tabTitle').textContent = P.tab; $('#page').textContent = P.page;
+  document.querySelectorAll('#mockbar [data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === S.page));
+  $('#ext').classList.toggle('open', S.open);
+  $('#panel').hidden = !S.open;
+  placePanel();
+  if (!S.open) return;
+  let body;
+  if (S.jobs) body = jobsView();
+  else body = `<div class="seg"><button data-tab="page" class="${S.tab === 'page' ? 'on' : ''}">Эта страница</button><button data-tab="list" class="${S.tab === 'list' ? 'on' : ''}">Список ссылок</button></div>`
+    + (S.tab === 'page' ? pageTab() : listTab());
+  const ta = $('#links'), keep = ta ? {focus:document.activeElement === ta, s:ta.selectionStart, e:ta.selectionEnd, top:ta.scrollTop, h:ta.style.height} : null;
+  $('#pin').innerHTML = head() + body;
+  const t2 = $('#links');
+  if (keep && t2) { t2.style.height = keep.h; t2.scrollTop = keep.top; if (keep.focus) { t2.focus(); t2.setSelectionRange(keep.s, keep.e); } }
+  const nt = $('#newTag'); if (nt) nt.focus();
+}
+function placePanel(){
+  const e = $('#ext').getBoundingClientRect(), ff = $('#ff').getBoundingClientRect(), p = $('#panel');
+  const right = ff.right - e.right - 8;
+  p.style.right = Math.max(8, right) + 'px';
+  p.style.top = (e.bottom - ff.top + 8) + 'px';
+  p.style.setProperty('--arrow', (e.width / 2 + 8 - 7 + Math.max(0, right - Math.max(8, right))) + 'px');
+}
+
+/* ---------- имитация загрузки ---------- */
+let timer = null;
+function badge(text){ const b = $('#badge'); b.hidden = !text; b.textContent = text || ''; }
+function startJobs(items){
+  S.jobs = {items, tags:new Set(S.tags)};
+  render(); tick();
+}
+function tick(){
+  clearTimeout(timer);
+  const J = S.jobs; if (!J) return;
+  const cur = J.items.find(j => j.state !== 'done');
+  if (!cur) { badge('✓'); setTimeout(() => { if (!S.jobs || S.jobs.items.every(j => j.state === 'done')) badge(''); }, 3000); render(); return; }
+  if (cur.state === 'wait') cur.state = 'run';
+  if (cur.kind === 'video') cur.state = 'done';
+  else { cur.found = Math.min(cur.total, cur.found + Math.max(3, Math.round(cur.total / 12))); if (cur.found >= cur.total) cur.state = 'done'; }
+  const found = J.items.reduce((a, j) => a + (j.kind === 'video' ? (j.state === 'done' ? 1 : 0) : j.found), 0);
+  badge(String(found));
+  render();
+  timer = setTimeout(tick, cur.kind === 'video' ? 150 : 260);
+}
+function jobFrom(it){
+  if (it.kind === 'video') return {kind:'video', name:it.name, state:'wait', found:0, total:1, wasOn:!!SHELF_VIDEOS[it.id]};
+  const sh = it.kind === 'channel' && SHELF_CHANNELS[it.id];
+  const total = it.kind === 'playlist' ? 12 : sh ? sh.count + 3 : 30 + Math.round(Math.random() * 60);
+  return {kind:it.kind, name:it.name, state:'wait', found:0, total, fresh:sh ? 3 : total};
+}
+function addPage(){
+  const P = PAGES[S.page];
+  if (P.kind === 'video') { S.added[P.id] = true; startJobs([{kind:'video', name:P.title, state:'wait', found:0, total:1, wasOn:false}]); return; }
+  const sh = P.kind === 'channel' && SHELF_CHANNELS[P.handle];
+  startJobs([{kind:P.kind, name:P.title, state:'wait', found:0, total:P.total, fresh:sh ? P.total - sh.count : P.total}]);
+}
+
+/* ---------- события ---------- */
+$('#mockbar').addEventListener('click', e => {
+  const b = e.target.closest('[data-page]'); if (!b) return;
+  S.page = b.dataset.page; S.tab = PAGES[S.page].kind ? 'page' : 'list'; S.tags.clear(); S.newTag = false; S.open = true;
+  if (S.jobs && S.jobs.items.every(j => j.state === 'done')) S.jobs = null;
+  render();
+});
+$('#ext').addEventListener('click', () => { S.open = !S.open; render(); });
+document.addEventListener('mousedown', e => { if (S.open && !e.target.closest('#panel,#ext,#mockbar')) { S.open = false; render(); } });
+window.addEventListener('resize', placePanel);
+$('#pin').addEventListener('click', e => {
+  const t = e.target.closest('[data-t]');
+  if (t) { const id = t.dataset.t; S.tags.has(id) ? S.tags.delete(id) : S.tags.add(id); render(); return; }
+  if (e.target.closest('[data-newtag]')) { S.newTag = true; render(); return; }
+  const tab = e.target.closest('[data-tab]'); if (tab) { S.tab = tab.dataset.tab; render(); return; }
+  if (e.target.closest('[data-sample]')) { S.list = SAMPLE; render(); return; }
+  if (e.target.closest('[data-goto]')) { S.page = 'channel'; S.tab = 'page'; render(); return; }
+  if (e.target.closest('[data-back]')) { S.jobs = null; S.tags.clear(); S.list = ''; render(); return; }
+  if (e.target.closest('[data-stop]')) { clearTimeout(timer); S.jobs.items.forEach(j => { if (j.state !== 'done') { j.state = 'done'; j.total = j.found; j.fresh = Math.min(j.fresh, j.found); } }); badge(''); render(); return; }
+  const add = e.target.closest('[data-add]');
+  if (add) {
+    if (add.dataset.add === 'page') addPage();
+    else startJobs(parseLinks(S.list).items.filter(i => !i.skip).sort((a, b) => (a.kind !== 'video') - (b.kind !== 'video')).map(jobFrom));
+  }
+});
+$('#pin').addEventListener('input', e => {
+  if (e.target.id !== 'links') return;
+  S.list = e.target.value;
+  $('#parsedBox').innerHTML = parsedHtml();
+  const b = addBtnState(), btn = $('#addList'); btn.disabled = !b.n; btn.textContent = b.text;
+});
+$('#pin').addEventListener('keydown', e => {
+  if (e.target.id !== 'newTag') return;
+  if (e.key === 'Enter') {
+    const v = e.target.value.trim();
+    if (v && !TAGS.some(t => t.name.toLowerCase() === v.toLowerCase())) { const id = 't' + (TAGS.length + 20); TAGS.push({id, name:v, color:PALETTE[TAGS.length % PALETTE.length]}); S.tags.add(id); }
+    S.newTag = false; render();
+  } else if (e.key === 'Escape') { S.newTag = false; render(); }
+});
+$('#pin').addEventListener('focusout', e => { if (e.target.id === 'newTag' && S.newTag) { S.newTag = false; setTimeout(render); } });
+
+render();
+</script>
+</body>
+</html>

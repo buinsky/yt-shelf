@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="shelfTitle">YT Shelf</title>
+<link rel="icon" href="../icons/icon.svg">
+<script src="../shared/theme.js"></script>
+<link rel="stylesheet" href="library.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><span id="logo"></span><span data-i18n="extShortName"></span></div>
+  <div class="search">
+    <input id="q" type="search" data-i18n-placeholder="searchPlaceholder" autocomplete="off" spellcheck="false">
+    <button class="clr" id="qClear" data-i18n-title="clear" hidden><i data-ic="close"></i></button>
+    <button class="sbtn" id="qBtn" data-i18n-title="searchTitle"><i data-ic="search"></i></button>
+  </div>
+  <div class="actions">
+    <span class="qstat" id="qstat" hidden></span>
+    <button class="pill primary" id="addBtn"><i data-ic="plus"></i><span data-i18n="addWord"></span></button>
+    <button class="pill ghost" id="journalBtn" data-i18n-title="journalBtnTitle"><i data-ic="history" data-c="s"></i><span data-i18n="journal"></span><span class="cnt" id="journalCnt"></span></button>
+    <button class="pill ghost" id="trashBtn" data-i18n-title="trashRowTitle"><i data-ic="del" data-c="s"></i><span data-i18n="trash"></span><span class="cnt" id="trashCnt"></span></button>
+    <button class="iconbtn" id="moreBtn" data-i18n-title="moreTitle"><i data-ic="more"></i></button>
+    <button class="iconbtn" id="helpBtn" data-i18n-title="helpTitle"><i data-ic="help"></i></button>
+  </div>
+</header>
+<div class="banner" id="permBanner" hidden><span data-i18n="needPermission"></span><button class="pill" id="permBtn" data-i18n="grant"></button></div>
+
+<!-- Видео полки: что показывать («Все», «Неразобранное», «Полка») — список в заголовке.
+     Корзина открывается на всё окно вместо них. Содержимое частей строит library.js (paneHtml). -->
+<div class="panes" id="panes">
+  <section class="pane" id="pane-main" data-pane="main"></section>
+  <section class="pane" id="pane-trash" data-pane="trash" hidden></section>
+</div>
+
+<div class="selbar" id="selbar" hidden>
+  <span class="n"></span>
+  <button class="pill only-in" data-s="toShelf"><i data-ic="down" data-c="s"></i><span data-i18n="toShelf"></span></button>
+  <button class="pill only-shelf" data-s="toInbox"><i data-ic="up" data-c="s"></i><span data-i18n="toInbox"></span></button>
+  <button class="pill not-trash" data-s="tags"><i data-ic="tag" data-c="s"></i><span data-i18n="tags"></span></button>
+  <button class="pill not-trash" data-s="lists" data-i18n-title="toListTitle"><i data-ic="ownlist" data-c="s"></i><span data-i18n="toList"></span></button>
+  <button class="pill only-list" data-s="unlist"><i data-ic="close" data-c="s"></i><span data-i18n="removeFromListBtn"></span></button>
+  <button class="pill danger not-trash" data-s="del"><i data-ic="del" data-c="s"></i><span data-i18n="deleteBtn"></span></button>
+  <button class="pill only-trash" data-s="restore"><i data-ic="reset" data-c="s"></i><span data-i18n="restoreBtn"></span></button>
+  <button class="iconbtn" data-s="clear" data-i18n-title="clearSelection"><i data-ic="close"></i></button>
+</div>
+<div class="menu" id="menu" hidden></div>
+<div class="toast" id="toast" hidden></div>
+<div class="back" id="modal" hidden></div>
+<div id="dragGhost"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<script src="../shared/util.js"></script>
+<script src="../shared/links.js"></script>
+<script src="../shared/store.js"></script>
+<script src="../shared/icons.js"></script>
+<script src="library.js"></script>
+</body>
+</html>
