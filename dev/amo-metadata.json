@@ -10,5 +10,5 @@
   },
   "homepage": { "en-US": "https://github.com/buinsky/yt-shelf", "ru": "https://github.com/buinsky/yt-shelf" },
   "support_url": { "en-US": "https://github.com/buinsky/yt-shelf/issues", "ru": "https://github.com/buinsky/yt-shelf/issues" },
-  "version": { "license": "MIT" }
+  "version": { "license": "Unlicense" }
 }
