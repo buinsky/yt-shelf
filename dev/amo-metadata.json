@@ -1,4 +1,6 @@
 {
+  "name": { "en-US": "Video Shelf for YouTube", "ru": "Video Shelf for YouTube" },
+  "default_locale": "en-US",
   "categories": { "firefox": ["photos-music-videos"] },
   "summary": {
     "en-US": "Save YouTube channels, playlists and single videos to your own shelf in Firefox. Tag them, sort new videos in an inbox, build your own playlists, keep watch progress. Everything stays in your browser.",

@@ -1,4 +1,4 @@
-# Подписать расширение на addons.mozilla.org «для себя» (unlisted) и положить .xpi в dist\.
+# Подписать расширение на addons.mozilla.org «для себя» (unlisted) и положить .xpi в dist\ — или отправить версию в каталог (listed).
 # Ключи — в переменных среды WEB_EXT_API_KEY / WEB_EXT_API_SECRET (setx), в проект их не класть.
 # Каждая подпись — новый номер version в src\manifest.json: AMO не принимает тот же номер дважды.
 # Запуск: pwsh dev\sign.ps1 [-Channel unlisted|listed]
@@ -30,8 +30,19 @@ if ($Channel -eq 'listed') {
   if (-not (Test-Path dev\amo-metadata.json)) { throw 'Для listed нужен dev\amo-metadata.json (см. docs\amo-страница.md)' }
   $extra = @('--amo-metadata', 'dev\amo-metadata.json')
 }
-npx --yes web-ext sign --source-dir src --channel $Channel --artifacts-dir dist --approval-timeout 900000 @extra
-if ($LASTEXITCODE) { throw 'Подпись не удалась' }
+$ErrorActionPreference = 'Continue'   # строки stderr от web-ext — не ошибка скрипта
+npx --yes web-ext sign --source-dir src --channel $Channel --artifacts-dir dist --approval-timeout 900000 @extra 2>&1 | Tee-Object -Variable log
+$code = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($code) {
+  # listed-версию AMO часто проверяет дольше 15 минут: она уже отправлена, файл будет в Developer Hub
+  if ($Channel -eq 'listed' -and ($log -match 'Approval: timeout exceeded')) {
+    Write-Host "Версия $version отправлена в каталог и ждёт проверки AMO (web-ext не дождался одобрения за 15 минут)."
+    Write-Host 'Подписанный файл появится в Developer Hub → версии дополнения; страница и снимки — node dev\amo-listing.mjs, node dev\amo-previews.mjs'
+    exit 0
+  }
+  throw 'Подпись не удалась'
+}
 # web-ext называет файл по хэшу id — переименовать в yt-shelf-<версия>.xpi
 $xpi = Get-ChildItem dist\*.xpi | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 $name = "yt-shelf-$version.xpi"

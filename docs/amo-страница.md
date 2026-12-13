@@ -1,10 +1,13 @@
-# Страница в каталоге addons.mozilla.org (listed) — черновик
+# Страница в каталоге addons.mozilla.org (listed)
 
 Задача №31 (Виктор, 13.12.2026: «хочу выложить для всех»). Интерфейс — английский и русский (`_locales/en`, `_locales/ru`, `default_locale: en`: русский — у русского Firefox, английский — у всех остальных).
 
 **Публикация (listed) разрешена Виктором 13.12.2026** — название «Video Shelf for YouTube», лицензия Unlicense, текст ниже. Подпись unlisted «для себя» идёт как раньше.
 
-## Нужно решить
+**Страница:** https://addons.mozilla.org/firefox/addon/video-shelf-for-youtube/ — 0.7.1 отправлена listed 13.12.2026, ждёт проверки AMO (статус дополнения 
+ominated, пока проверку не пройдёт — в поиске каталога её нет). Название, адрес (slug), основной язык n-US и 4 снимка с подписями поставлены через API в тот же день.
+
+## Решения
 
 1. **Название — решено: «Video Shelf for YouTube»** (Виктор, 13.12.2026), коротко — «Video Shelf»; одинаково в обоих языках (`extName`, `extShortName`, `shelfTitle`). Было `YT Shelf — a shelf for YouTube videos` (ru: «YT Shelf — полка видео YouTube»). Правила AMO и Google: чужой товарный знак — только вида «… for YouTube», не в начале и не похоже на продукт Google; «YT» — сокращение товарного знака, его могут не пропустить. Варианты: оставить «YT Shelf», или **«Video Shelf for YouTube»** / «Полка видео для YouTube» (короткое на панели — «Video Shelf»). Решение 5 в ТЗ — вида «… for YouTube».
 2. **Лицензия — решено: The Unlicense** (Виктор, 13.12.2026; `LICENSE` в репозитории, `version.license: "Unlicense"` в `dev/amo-metadata.json`). Варианты были: MIT, MPL-2.0 (обычна для расширений Firefox), GPL-3.0 или «все права защищены». У модов Виктора — The Unlicense (на AMO такой может не быть в списке).
@@ -58,9 +61,14 @@ Video Shelf собирает видео YouTube, которые вы хотит�
 
 Снимки в репозиторий не кладутся (на них чужие превью): последние — в `dist\amo\` (13.12.2026).
 
-## Как опубликовать (после решения)
+## Как опубликовать новую версию
 
-1. Название — в `_locales/*/messages.json` (`extName`, `extShortName`, `shelfTitle`), лицензия — файл `LICENSE` в репозитории и `version.license` в `dev/amo-metadata.json`.
-2. `pwsh dev\sign.ps1 -Channel listed` — подпись listed с метаданными `dev/amo-metadata.json` (описание, категория, лицензия, ссылки). web-ext 10 отправляет этот файл в AMO API как есть (`PUT /addons/addon/<id>/` вместе с `version.upload`, `lib/util/submit-addon.js`), поэтому формат — как у AMO API v5: `categories` — объект по приложениям (`{"firefox": ["photos-music-videos"]}`), `summary`, `description`, `homepage`, `support_url` — по языкам (`en-US`, `ru`), `version.license` — слаг (`MIT`, `MPL-2.0`, `Unlicense` …, проверено по документации 13.12.2026). Для первой listed-версии нужны категории, краткое описание и лицензия.
-3. Снимки — на странице дополнения в Developer Hub (Manage Listing → Images) или через API.
+1. Название — в `_locales/*/messages.json` (`extName`, `extShortName`, `shelfTitle`) и `name` в `dev/amo-metadata.json`, лицензия — файл `LICENSE` в репозитории и `version.license` в `dev/amo-metadata.json`.
+2. `pwsh dev\sign.ps1 -Channel listed` — подпись listed с метаданными `dev/amo-metadata.json` (название, основной язык, описание, категория, лицензия, ссылки). web-ext 10 отправляет этот файл в AMO API как есть (`PUT /addons/addon/<id>/` вместе с `version.upload`, `lib/util/submit-addon.js`), поэтому формат — как у AMO API v5: `categories` — объект по приложениям (`{"firefox": ["photos-music-videos"]}`), `name`, `summary`, `description`, `homepage`, `support_url` — по языкам (`en-US`, `ru`), `version.license` — слаг (`MIT`, `MPL-2.0`, `Unlicense` …, проверено по документации 13.12.2026). Для первой listed-версии нужны категории, краткое описание и лицензия. web-ext ждёт одобрения до 15 минут (`--approval-timeout`); не дождался — версия всё равно отправлена, подписанный файл потом — в Developer Hub.
+3. Страница без новой версии — `node dev/amo-listing.mjs [--slug <адрес>] [--dry]`: поля `dev/amo-metadata.json` (кроме `version`) — `PATCH` дополнения. Снимки — `node dev/amo-previews.mjs [--replace] dist\amo\amo-1-shelf.png …` (подписи en/ru — в скрипте; без файлов — только показать). Ключи — те же переменные среды, что у web-ext (`dev/amo-api.mjs`, JWT).
 4. Listed-версии проходят проверку AMO (автоматическую, иногда ручную) — от минут до нескольких дней.
+
+Найдено при первой публикации (13.12.2026):
+
+- **Название AMO берёт из манифеста только при создании дополнения** (у нас — первая unlisted-загрузка 0.1.0, тогда «YT Shelf — полка видео YouTube», основной язык `ru`). Новые версии его не меняют: listed 0.7.1 вышла со старым названием, только по-русски, и со случайным адресом `3d627cafc17c4632a43a`. Исправлено `dev/amo-listing.mjs --slug video-shelf-for-youtube`; теперь `name` и `default_locale` — в `dev/amo-metadata.json`.
+- **Подписи снимков:** AMO уменьшает картинку в фоне и при этом перезаписывает запись снимка — подпись, поставленная сразу после загрузки, пропала у 3 снимков из 4. `dev/amo-previews.mjs` ставит подписи после обработки и проверяет.
