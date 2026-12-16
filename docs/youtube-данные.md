@@ -99,6 +99,26 @@
 - Сразу 100 видео; в конце `data.contents` — `continuationItemViewModel`, в разметке — `yt-continuation-item-view-model` (у него нет метода `triggerContinuation`). Дальше по 100 при прокрутке.
 - **В фоновой вкладке** `data` у `yt-item-section-renderer` не появляется вовсе (карточки нарисованы, данных нет) — берём разметку карточек. Продолжение в скрытой вкладке грузится раз в ~6 с и потом замирает; с `tabs.warmup(tabId)` перед каждой прокруткой — по 100 видео за 1–3 с: плейлист из 584 видео собран за 33 с, вкладка оставалась скрытой (`visibilityState = hidden`).
 
+## Списки плейлистов: «Плейлисты» библиотеки и вкладка «Плейлисты» канала — ПРОВЕРЕНО 14.12.2026
+
+Проверка: Chrome со входом (`/feed/playlists`, `/@blenderguru/playlists`, поиск с фильтром «Плейлисты»), Firefox 162 без входа (`/@dgryzlovart/playlists`). Разбор — `playlistsOnPage` в `yt-extract.js`.
+
+- **«Плейлисты» библиотеки** (`/feed/playlists`, «Вы» → «Плейлисты»): свои и сохранённые плейлисты аккаунта, в том числе «Понравившиеся» (`LL`) и «Смотреть позже» (`WL`). Без входа страница пустая (только «Войти»). Карточки — `ytd-rich-item-renderer.data.content.lockupViewModel` с `contentType = LOCKUP_CONTENT_TYPE_PLAYLIST`, сетка — `ytd-browse.data.contents.twoColumnBrowseResultsRenderer.tabs[0].tabRenderer.content.richGridRenderer`. Над ней чипы «Недавно добавленные ▾ · Плейлисты · Музыка · Ваши» (`chipBarViewModel`); отбор чипом меняет сетку — берётся то, что показано. У аккаунта с 9 плейлистами продолжения не было; длинный список догружается тем же `ytd-continuation-item-renderer` (окно кнопки догружает его до 25 с).
+- **Вкладка «Плейлисты» канала** (`/@канал/playlists`): `ytd-item-section-renderer` → `gridRenderer`, карточки — `ytd-grid-renderer.data.items[].lockupViewModel`; типы `LOCKUP_CONTENT_TYPE_PLAYLIST` и `LOCKUP_CONTENT_TYPE_COURSE` (курс: значок «8 уроков», строка «Курс»).
+- **Поля карточки плейлиста** (`lockupViewModel`):
+
+| Что | Путь | Пример |
+|---|---|---|
+| id плейлиста | `contentId` | `PLjEao…`, `LL`, `WL`; бывают и короткие, 13 знаков (`PLF91PnMEz1qI`) |
+| Название | `metadata.lockupMetadataViewModel.title.content` | «Maphra» |
+| Число видео | `contentImage.collectionThumbnailViewModel.primaryThumbnail.thumbnailViewModel.overlays[].thumbnailOverlayBadgeViewModel.thumbnailBadges[].thumbnailBadgeViewModel.text` | «1 084 видео», «8 уроков» (число — первые цифры) |
+| Превью | `…primaryThumbnail.thumbnailViewModel.image.sources[0].url` | `https://i.ytimg.com/vi/<id видео>/hqdefault.jpg?…` — в окне кнопки по id видео строится `mqdefault.jpg` |
+| Владелец | `metadataRows[0].metadataParts[]` — часть со ссылкой на канал (`text.commandRuns[0].onTap.innertubeCommand.browseEndpoint`, `browseId` = `UC…`, `canonicalBaseUrl` = `/@…`) **перед** последней частью строки | у чужих (поиск): «Blender Guru \| Плейлист» — ссылка на канал у обеих частей; у своих в библиотеке — «Ограниченный доступ \| Плейлист» без ссылок; на вкладке канала — одно слово «Плейлист» со ссылкой на этот канал (не владелец) |
+
+- Сохранённые чужие плейлисты в библиотеке не проверены (у проверочного аккаунта их нет); ожидается та же строка, что в поиске: «Канал | Плейлист».
+- **Разметка (запасной путь)**: `yt-lockup-view-model` — ссылка `a[href*="/playlist?list="]`, название `h3[title]`, число — `[class*="BadgeShapeText"]`, владелец — `a[href^="/@"]`, превью — `img`. На библиотеке со входом разметка дала те же 9 плейлистов, что и данные.
+- Страница плейлиста `LL` / `WL` открывается только со входом; фоновая вкладка расширения открывается в обычном профиле Firefox, вход там есть.
+
 ## Страница просмотра `/watch` — проверено 12.12.2026 (Firefox 162, без входа, автозапуск выключен)
 
 - id: `new URL(location.href).searchParams.get('v')`; ещё есть атрибут `ytd-watch-flexy[video-id]`.

@@ -249,6 +249,12 @@
       info.title = (md && md.title) || document.title.replace(/\s*-\s*YouTube\s*$/, '');
       return info;
     }
+    // «Плейлисты» в библиотеке: свои и сохранённые плейлисты аккаунта — выбрать, какие положить на полку (14.12.2026)
+    if (YTS.links && YTS.links.isPlaylistsFeed(location.href)) {
+      info.kind = 'playlists';
+      info.title = document.title.replace(/\s*-\s*YouTube\s*$/, '');
+      return info;
+    }
     const c = YTS.links && YTS.links.classify(location.href);
     if (c && c.kind === 'channel') {
       info.kind = 'channel'; info.handle = c.handle; info.channelId = c.channelId; info.tab = c.tab || '';
@@ -263,6 +269,70 @@
       return info;
     }
     return info;
+  }
+
+  /* ---------- плейлисты на странице: «Плейлисты» библиотеки (/feed/playlists) и вкладка «Плейлисты» канала ----------
+     Проверено 14.12.2026 (Chrome, вход): библиотека — ytd-rich-item-renderer.data.content.lockupViewModel, вкладка канала —
+     ytd-grid-renderer.data.items[].lockupViewModel; contentType PLAYLIST или COURSE (курс), id плейлиста — contentId.
+     Подробно — docs/youtube-данные.md */
+  const PL_TYPE = /^LOCKUP_CONTENT_TYPE_(PLAYLIST|COURSE|PODCAST)$/;
+  const PL_ID = /^[\w-]{2,64}$/;
+  // «1 084 видео», «8 уроков», «1,084 videos» → число (\s в JS — и неразрывные пробелы)
+  const countOf = s => { const m = /\d[\d\s.,]*/.exec(String(s || '')); return m ? +m[0].replace(/\D/g, '') : null; };
+  const thumbOf = url => { const m = /\/vi\/([\w-]{11})\//.exec(url || ''); return m ? m[1] : null; };
+  function fromPlaylistLockup(l) {
+    if (!l || !PL_TYPE.test(l.contentType || '')) return null;
+    const id = l.contentId;
+    // «Микс» (RD…) бесконечный — не предлагать
+    if (!PL_ID.test(id || '') || /^RD/.test(id)) return null;
+    const md = get(l, 'metadata', 'lockupMetadataViewModel');
+    const p = { playlistId: id, title: text(get(md, 'title')), course: l.contentType === 'LOCKUP_CONTENT_TYPE_COURSE' };
+    const tv = get(l, 'contentImage', 'collectionThumbnailViewModel', 'primaryThumbnail', 'thumbnailViewModel');
+    for (const o of arr(get(tv, 'overlays'))) for (const b of arr(get(o, 'thumbnailOverlayBadgeViewModel', 'thumbnailBadges'))) {
+      const n = countOf(get(b, 'thumbnailBadgeViewModel', 'text'));
+      if (n != null && p.count == null) p.count = n;
+    }
+    // владелец — часть строки со ссылкой на канал (browseId UC…) перед словом «Плейлист» / «Курс»: у чужих плейлистов
+    // «Blender Guru | Плейлист» (ссылка на канал — у обеих частей); у своих — «Ограниченный доступ | Плейлист» без ссылки;
+    // на вкладке «Плейлисты» канала — одно слово «Плейлист» со ссылкой на этот канал
+    for (const row of arr(get(md, 'metadata', 'contentMetadataViewModel', 'metadataRows'))) {
+      const parts = arr(row && row.metadataParts);
+      for (let i = 0; i < parts.length - 1 && !p.owner; i++) {
+        const be = get(parts[i], 'text', 'commandRuns', 0, 'onTap', 'innertubeCommand', 'browseEndpoint');
+        if (be && /^UC/.test(be.browseId || '')) { p.owner = text(parts[i].text); p.ownerHandle = pathHandle(be.canonicalBaseUrl); }
+      }
+    }
+    const th = thumbOf(get(tv, 'image', 'sources', 0, 'url'));
+    if (th) p.thumbId = th;
+    return p;
+  }
+  // запасной разбор по разметке: ссылка /playlist?list=…, название — h3[title], число — значок на превью
+  function fromPlaylistDom(el) {
+    const a = el.querySelector('a[href*="/playlist?list="]');
+    let id = null;
+    try { id = a && new URL(a.getAttribute('href'), location.origin).searchParams.get('list'); } catch { id = null; }
+    if (!PL_ID.test(id || '') || /^RD/.test(id)) return null;
+    const h = el.querySelector('h3[title], [class*="MetadataViewModelTitle"]');
+    const p = { playlistId: id, title: ((h && (h.getAttribute('title') || h.textContent)) || '').trim() };
+    for (const b of el.querySelectorAll('[class*="BadgeShapeText"], [class*="badge-shape__text"]')) { const n = countOf(b.textContent); if (n != null) { p.count = n; break; } }
+    const ow = el.querySelector('a[href^="/@"], a[href^="/channel/"]');
+    if (ow && ow.textContent.trim()) { p.owner = ow.textContent.trim(); p.ownerHandle = pathHandle(ow.getAttribute('href')); }
+    const img = el.querySelector('img');
+    const th = img && thumbOf(img.getAttribute('src'));
+    if (th) p.thumbId = th;
+    return p;
+  }
+  // все плейлисты видимой страницы без повторов, по порядку
+  function playlistsOnPage() {
+    const root = activeRoot(), out = [], seen = new Set();
+    const push = p => { if (p && !seen.has(p.playlistId)) { seen.add(p.playlistId); out.push(p); } };
+    const safe = fn => { try { return fn(); } catch { return null; } };
+    for (const el of root.querySelectorAll('ytd-rich-item-renderer')) push(safe(() => fromPlaylistLockup(get(W(el), 'data', 'content', 'lockupViewModel'))));
+    for (const el of root.querySelectorAll('ytd-grid-renderer')) for (const it of arr(get(W(el), 'data', 'items'))) push(safe(() => fromPlaylistLockup(it && it.lockupViewModel)));
+    for (const el of root.querySelectorAll('ytd-item-section-renderer, yt-item-section-renderer')) for (const it of arr(get(W(el), 'data', 'contents'))) push(safe(() => fromPlaylistLockup(it && it.lockupViewModel)));
+    // данных у элементов нет — по разметке
+    if (!out.length) for (const el of root.querySelectorAll('yt-lockup-view-model')) push(safe(() => fromPlaylistDom(el)));
+    return out;
   }
 
   // число видео на странице — для хода загрузки
@@ -339,5 +409,6 @@
     return o && o.title ? { title: o.title, channelName: o.author_name, channelHandle: pathHandle(o.author_url) } : null;
   }
 
-  YTS.extract = { pageInfo, collectVideos, progressItems, countVideos, hasContinuation, requestMore, fromLockup, fromShorts, fromLockupDom, fromRenderer, parseWatchHtml, parseOembed };
+  YTS.extract = { pageInfo, collectVideos, progressItems, countVideos, hasContinuation, requestMore, fromLockup, fromShorts, fromLockupDom, fromRenderer,
+    playlistsOnPage, fromPlaylistLockup, fromPlaylistDom, parseWatchHtml, parseOembed };
 })(globalThis);

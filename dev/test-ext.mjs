@@ -20,7 +20,8 @@ const COURSE_PL = 'https://www.youtube.com/playlist?list=PLy1fGX_BWzcmmXct2z-H_0
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 // YTS_W, YTS_H — размер окна Firefox (снимки для AMO: 1280×885 даёт страницу 1280×800)
-const ff = await launch({ headless: !argv.includes('--headed'), width: +process.env.YTS_W || 1400, height: +process.env.YTS_H || 900 });
+// YTS_PROFILE — копия профиля со входом в YouTube (вместо временного; с ней — YTS_EXT_UUID), см. docs/архитектура.md
+const ff = await launch({ headless: !argv.includes('--headed'), width: +process.env.YTS_W || 1400, height: +process.env.YTS_H || 900, profile: process.env.YTS_PROFILE || null });
 try {
   const ext = await ff.install();
   log('расширение:', JSON.stringify(ext));
@@ -665,6 +666,77 @@ try {
     await ff.run(lib, async () => { await browser.storage.session.remove('queue'); await browser.storage.local.remove('v:NNw_J46tojA'); return true; });
   }
 
+  // плейлисты страницы (14.12.2026): вкладка «Плейлисты» канала → выбрать в окне кнопки; плейлист, давно добавленный
+  // под другим именем, — «уже на полке»; добавить новый; «Плейлисты» библиотеки — переход из окна кнопки.
+  // С YTS_PROFILE (копия профиля со входом) — только «Плейлисты» библиотеки, полка не меняется
+  if (ONLY.includes('plpick')) {
+    log('— плейлисты страницы: выбор в окне кнопки, «уже на полке»');
+    const plState = p => ff.run(p, async () => ({
+      head: (document.querySelector('.src') || document.querySelector('.empty') || document.body).innerText.replace(/\s+/g, ' ').trim().slice(0, 160),
+      sum: document.querySelector('.plh') ? document.querySelector('.plh').innerText.replace(/\s+/g, ' ').trim() : '',
+      secs: [...document.querySelectorAll('.plsec')].map(s => s.textContent),
+      rows: [...document.querySelectorAll('.plr')].map(r => (r.classList.contains('sel') ? '☑ ' : '☐ ') + r.innerText.replace(/\s+/g, ' ').trim()),
+      notes: [...document.querySelectorAll('.note')].map(n => n.textContent.slice(0, 90)),
+      btn: (document.querySelector('[data-act="addPlaylists"], [data-act="pickPlaylists"]') || {}).textContent || '',
+    }));
+    const ytTabId = async re => ff.waitFor(lib, async re => { const t = (await browser.tabs.query({ url: '*://www.youtube.com/*' })).find(x => new RegExp(re).test(x.url) && x.status === 'complete'); return t && t.id; }, { timeout: 60000 }, re);
+    if (!process.env.YTS_PROFILE) {
+      await ff.run(lib, async () => { await browser.storage.local.clear(); await browser.storage.session.remove('queue'); await YTS.store.init(); return true; });
+      const yt = await ff.newTab(CHANNEL.replace(/\/videos$/, '/playlists'));
+      const tabId = await ytTabId('/playlists');
+      await sleep(4000);
+      let pop = await ff.openExt('popup/popup.html?tabId=' + tabId);
+      await ff.waitFor(pop, () => { const b = document.querySelector('[data-act="pickPlaylists"]'); return !!b && !b.disabled; }, { timeout: 60000 });
+      log('  окно кнопки на вкладке «Плейлисты» канала:', JSON.stringify(await plState(pop)));
+      const items = await ff.run(pop, async () => S.pls.items);
+      log('  плейлисты страницы:', JSON.stringify(items.map(x => `${x.title} [${x.playlistId.slice(0, 8)}…] ${x.count ?? '?'}${x.course ? ' урок.' : ''}${x.owner ? ' · ' + x.owner : ''}${x.thumbId ? ' 🖼' : ''}`)));
+      // «давно добавлен и забыт»: второй плейлист страницы уже на полке, переименован
+      const old = items[1] || items[0];
+      await ff.run(lib, async pl => {
+        const db = await YTS.store.loadAll();
+        const ch = YTS.store.mergeCollected(db, { kind: 'playlist', name: pl.title, playlistId: pl.playlistId, url: 'https://www.youtube.com/playlist?list=' + pl.playlistId }, [{ id: 'aaaaaaaaaaa', title: 'тест', order: 0 }]);
+        const sid = ch.stats.sourceId;
+        ch.set['s:' + sid] = { ...ch.set['s:' + sid], name: 'Мой старый плейлист', renamed: true };
+        await YTS.store.apply(ch);
+        return true;
+      }, old);
+      await sleep(600);
+      await ff.run(pop, async () => { document.querySelector('[data-act="pickPlaylists"]').click(); return true; });
+      await sleep(400);
+      log('  список (второй — давно на полке):', JSON.stringify(await plState(pop)));
+      await ff.shot(pop, join(OUT, '60-кнопка-плейлисты-канала.png'));
+      // добавить один новый — самый короткий
+      const fresh = items.filter(x => x.playlistId !== old.playlistId && x.count != null).sort((a, b) => a.count - b.count)[0];
+      await ff.run(pop, async id => { document.querySelector('[data-act="plNone"]').click(); await new Promise(r => setTimeout(r, 100)); document.querySelector(`[data-pl="${id}"]`).click(); await new Promise(r => setTimeout(r, 100)); return true; }, fresh.playlistId);
+      log('  отметили один:', JSON.stringify((await plState(pop)).btn), fresh.title);
+      await ff.run(pop, async () => { document.querySelector('[data-act="addPlaylists"]').click(); return true; });
+      const q = await waitQueue(4 * 60000);
+      log('  задачи:', JSON.stringify(q && q.jobs.map(j => ({ name: j.name, kind: j.kind, state: j.state, found: j.found, fresh: j.fresh, error: j.error }))));
+      await ff.run(pop, async () => { document.querySelector('[data-act="more"]').click(); return true; });
+      await sleep(500);
+      log('  «Добавить ещё» — список снова:', JSON.stringify(await plState(pop)));
+      await ff.shot(pop, join(OUT, '61-кнопка-плейлисты-после.png'));
+      await ff.run(pop, async () => { document.querySelector('[data-act="plBack"]').click(); return true; });
+      await sleep(300);
+      log('  «← К каналу»:', JSON.stringify((await plState(pop)).head));
+      await ff.closeTab(pop);
+      await ff.closeTab(yt);
+    }
+    // «Плейлисты» библиотеки: с главной YouTube — ссылкой в окне кнопки (вкладка переходит, окно показывает список)
+    const yt2 = await ff.newTab('https://www.youtube.com/');
+    const tab2 = await ytTabId('youtube\\.com/$');
+    await sleep(3000);
+    const pop2 = await ff.openExt('popup/popup.html?tabId=' + tab2);
+    await ff.waitFor(pop2, () => !!document.querySelector('[data-act="openFeed"]'), { timeout: 30000 });
+    log('  главная YouTube:', JSON.stringify(await ff.run(pop2, async () => document.body.innerText.replace(/\s+/g, ' ').slice(0, 300))));
+    await ff.run(pop2, async () => { document.querySelector('[data-tab="page"]').click(); await new Promise(r => setTimeout(r, 100)); document.querySelector('.empty [data-act="openFeed"]').click(); return true; });
+    await ff.waitFor(pop2, () => S.pls && !S.pls.loading && S.page.kind === 'playlists', { timeout: 90000 });
+    log('  «Выбрать из своих плейлистов YouTube»:', JSON.stringify(await plState(pop2)));
+    await ff.shot(pop2, join(OUT, '62-кнопка-плейлисты-библиотеки.png'));
+    await ff.closeTab(pop2);
+    await ff.closeTab(yt2);
+  }
+
   if (ONLY.includes('store')) {
     log('— хранилище: миграция 2 → 3, слияние канала и плейлиста, отмена из журнала');
     log('  ', JSON.stringify(await ff.run(lib, async () => {
@@ -764,6 +836,11 @@ try {
       return { all: vs.length, inbox: vs.filter(YTS.store.isUnsorted).length, srcTag: Object.values(db.sources).map(s => s.tags.length) };
     })));
     await ff.closeTab(pop);
+    // плейлист уже на полке — кнопка на странице его видео так и говорит (14.12.2026)
+    const pop2 = await ff.openExt('popup/popup.html?tabId=' + tabId);
+    await ff.waitFor(pop2, () => !!document.querySelector('[data-act="playlistOfVideo"]'), { timeout: 45000 });
+    log('  окно кнопки снова, плейлист на полке:', JSON.stringify(await ff.run(pop2, async () => document.querySelector('[data-act="playlistOfVideo"]').innerText.replace(/\s+/g, ' ').trim())));
+    await ff.closeTab(pop2);
     await ff.closeTab(yt);
     // тег, данный на полке, разбирает
     await ff.reload(lib); await sleep(1500);

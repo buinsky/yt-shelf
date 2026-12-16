@@ -48,6 +48,17 @@
   // ссылка на видео: Shorts открывается в своём плеере
   const videoUrl = (id, type) => (type === 'short' ? `${BASE}/shorts/${id}` : `${BASE}/watch?v=${id}`);
 
+  // «Плейлисты» в библиотеке YouTube — свои и сохранённые плейлисты аккаунта (14.12.2026). В список ссылок не входит:
+  // это не источник, а страница, с которой плейлисты выбирают в окне кнопки
+  const PLAYLISTS_FEED = `${BASE}/feed/playlists`;
+  function isPlaylistsFeed(raw) {
+    try {
+      const u = new URL(raw);
+      return /^(www\.|m\.)?youtube\.com$/i.test(u.hostname) && /^\/feed\/playlists\/?$/.test(u.pathname);
+    } catch { return false; }
+  }
+  const isYouTube = raw => { try { return /^(www\.|m\.)?youtube\.com$/i.test(new URL(raw).hostname); } catch { return false; } };
+
   // текст со ссылками → {items: [...без повторов], bad: строк без ссылок YouTube}
   function parse(text) {
     const items = [], seen = new Set();
@@ -68,5 +79,5 @@
     return { items, bad };
   }
 
-  YTS.links = { classify, parse, video, playlist, channel, TABS, tabUrl, videoUrl };
+  YTS.links = { classify, parse, video, playlist, channel, TABS, tabUrl, videoUrl, PLAYLISTS_FEED, isPlaylistsFeed, isYouTube };
 })(globalThis);

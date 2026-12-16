@@ -8,11 +8,14 @@ const $ = s => document.querySelector(s);
 // queue — очередь загрузки (идёт или только что закончилась); jobs — показать её целиком вместо формы (сразу после «Добавить»
 // в этом окне или по «Подробнее»); last — итог загрузки, закончившейся до открытия окна: строка над формой (Виктор, 13.12.2026:
 // окно, открытое снова после добавления, — сразу форма, без «Добавить ещё»)
-const S = { tab: 'page', page: { kind: null }, tabId: null, db: store.emptyDb(), picked: new Set(), tabs: new Set(['videos']), list: '', queue: null, jobs: false, last: null, newTag: false, perm: true };
+// pls — плейлисты открытой страницы («Плейлисты» библиотеки YouTube, вкладка «Плейлисты» канала): {loading, items, more, failed};
+// plSel — отмеченные в списке (id плейлистов); tabYT — во вкладке YouTube (её можно перевести на «Плейлисты», 14.12.2026)
+const S = { tab: 'page', page: { kind: null }, tabId: null, tabYT: false, db: store.emptyDb(), picked: new Set(), tabs: new Set(['videos']), list: '', queue: null, jobs: false, last: null, newTag: false, perm: true,
+  pls: null, plSel: new Set() };
 
 /* ---------- данные ---------- */
 async function detectPage(tab) {
-  const c = tab && tab.url ? links.classify(tab.url) : null;
+  const c = tab && tab.url ? links.classify(tab.url) || (links.isPlaylistsFeed(tab.url) ? { kind: 'playlists', url: tab.url } : null) : null;
   if (!c) return { kind: null };
   // страница ещё грузится — content script появится позже: несколько попыток за ~4 с
   let info = null;
@@ -56,6 +59,82 @@ function tabChips() {
     `<button class="chip ${S.tabs.has(tab) ? 'on' : ''}" style="--c:#3ea6ff" data-ctab="${tab}">${S.tabs.has(tab) ? ic('check', 'xs') : ''}${esc(tab === 'videos' ? t('typeVideos') : tab === 'shorts' ? t('typeShorts') : t('typeLive'))}</button>`).join('') + `</div>`;
 }
 const countIn = sid => Object.values(S.db.videos).filter(v => (v.sources || []).includes(sid)).length;
+
+/* ---------- плейлисты страницы: выбрать, какие положить на полку (Виктор, 14.12.2026: «добавить избранные плейлисты;
+   я уже мог добавлять какой-либо плейлист и забыть об этом») ---------- */
+// «Смотреть позже», «Понравившиеся», «Понравившаяся музыка» сразу не отмечены: в них обычно сотни видео
+const SYSTEM_PL = /^(WL|LL|LM)$/;
+const plSource = x => store.findSource(S.db, { kind: 'playlist', playlistId: x.playlistId });
+// плейлист уже ждёт в очереди загрузки (добавили только что)
+const plQueued = x => !!(S.queue && S.queue.jobs.some(j => j.kind === 'playlist' && (j.playlistId || j.ref) === x.playlistId && (j.state === 'wait' || j.state === 'run')));
+const plKnown = x => !!plSource(x) || plQueued(x);
+// канал открыт на вкладке «Плейлисты» — его плейлисты тоже можно выбрать
+const channelPlaylistsTab = p => p.kind === 'channel' && p.tab === 'playlists' && !p.fromVideo;
+async function loadPlaylists() {
+  S.pls = { loading: true, items: [], more: false };
+  render();
+  let res = null;
+  try { res = await browser.tabs.sendMessage(S.tabId, { type: 'listPlaylists' }); } catch { res = null; }
+  const items = (res && Array.isArray(res.items) ? res.items : []).filter(x => x && x.playlistId);
+  S.pls = { loading: false, items, more: !!(res && res.more), failed: !res };
+  // сразу отмечены новые; уже лежащие на полке — нет (отметить — значит проверить в них новые видео)
+  S.plSel = new Set(items.filter(x => !plKnown(x) && !SYSTEM_PL.test(x.playlistId)).map(x => x.playlistId));
+  render();
+}
+function plRow(x) {
+  const src = plSource(x), sel = S.plSel.has(x.playlistId);
+  const n = x.count != null ? (x.course ? util.tn('nLessons', x.count) : util.tn('nVideos', x.count)) : '';
+  const meta = [x.owner, n].filter(Boolean).join(' · ');
+  let st = '';
+  if (src) {
+    const when = src.importedAt ? new Date(src.importedAt).toLocaleDateString(util.locale()) : '—';
+    // на полке переименован — показать, под каким именем его искать
+    const as = src.name && src.name !== x.title ? ' · ' + t('plOnShelfAs', src.name) : '';
+    st = `<span class="on">✓ ${esc(t('onShelfCount', countIn(src.id), when) + as)}</span>`;
+  } else if (plQueued(x)) st = `<span class="on q">${esc(t('jobWait'))}</span>`;
+  const img = x.thumbId ? `<img src="https://i.ytimg.com/vi/${esc(x.thumbId)}/mqdefault.jpg" alt="">` : `<span class="noimg">${ic('playlist', 'xs')}</span>`;
+  return `<button class="plr ${sel ? 'sel' : ''}" data-pl="${esc(x.playlistId)}" role="checkbox" aria-checked="${sel}"><span class="cb">${sel ? ic('check', 'xs') : ''}</span>${img}`
+    + `<span class="b"><span class="n" title="${esc(x.title)}">${esc(x.title || x.playlistId)}</span>${meta ? `<span class="m">${esc(meta)}</span>` : ''}${st}</span></button>`;
+}
+function playlistsTab() {
+  const p = S.page, L = S.pls;
+  const back = p.back ? `<button class="link2 back" data-act="plBack">${esc(t('backToChannel'))}</button>` : '';
+  const head = back + `<div class="src"><span class="ava pl">${ic('playlist')}</span><div><div class="t">${esc(p.back ? t('channelPlaylistsTitle', p.back.title) : t('plsFeedTitle'))}</div>`
+    + `<div class="s">${esc(p.back ? t('playlistsWord') : t('plsFeedSub'))}</div></div></div>`;
+  if (!L || L.loading) return head + `<div class="lbl"><span class="spin"></span>${esc(t('plsLoading'))}</div>`;
+  if (!L.items.length) return head + `<div class="empty">${esc(p.back ? t('plsNoneChannel') : t('plsNone'))}</div>`;
+  const fresh = L.items.filter(x => !plKnown(x)), known = L.items.filter(plKnown);
+  const nSel = L.items.filter(x => S.plSel.has(x.playlistId)).length;
+  const sysNote = fresh.some(x => SYSTEM_PL.test(x.playlistId)) ? `<p class="note">${esc(t('plsSystemNote'))}</p>` : '';
+  return head
+    + `<div class="plh"><span>${esc(t('plsSummary', L.items.length, fresh.length, known.length))}</span>`
+    + (fresh.length ? `<button class="link2" data-act="plAll">${esc(t('plsSelNew'))}</button>` : '') + (nSel ? `<button class="link2" data-act="plNone">${esc(t('plsSelNone'))}</button>` : '') + `</div>`
+    + `<div class="pls">` + (fresh.length ? (known.length ? `<div class="plsec">${esc(t('plsNewHead'))}</div>` : '') + fresh.map(plRow).join('') : '')
+    + (known.length ? `<div class="plsec">${esc(t('plsOldHead'))}</div>` + known.map(plRow).join('') : '') + `</div>`
+    + (L.more ? `<p class="note warnc">${esc(t('plsMore'))}</p>` : '') + sysNote + `<p class="note">${esc(t('plsNote'))}</p>`
+    + `<div class="lbl">${esc(t('plsTags'))}</div>${tagChips()}`
+    // список длинный — окно прокручивается целиком, кнопка «Добавить» прижата к низу окна
+    + `<div class="plfoot"><button class="primary" data-act="addPlaylists" ${nSel ? '' : 'disabled'}>${esc(nSel ? t('addN', nSel) : t('addWord'))}</button></div>`;
+}
+// перейти на «Плейлисты» библиотеки YouTube: страница без канала, плейлиста и видео — в этой же вкладке (окно кнопки остаётся
+// открытым и показывает список, когда страница загрузится); иначе — в новой вкладке (окно закроется, его открывают там снова)
+async function openPlaylistsFeed() {
+  const url = links.PLAYLISTS_FEED;
+  if (S.tabId == null || !S.tabYT || S.page.kind) { await browser.tabs.create({ url }); window.close(); return; }
+  await browser.tabs.update(S.tabId, { url });
+  S.tab = 'page';
+  S.page = { kind: 'playlists', url };
+  S.pls = { loading: true, items: [], more: false };
+  render();
+  for (let i = 0; i < 90; i++) {
+    await util.sleep(500);
+    const tb = await browser.tabs.get(S.tabId).catch(() => null);
+    if (!tb) return;
+    if (tb.status === 'complete' && links.isPlaylistsFeed(tb.url || '')) { S.page = await detectPage(tb); break; }
+  }
+  if (S.page.kind === 'playlists') loadPlaylists();
+  else render();
+}
 const showable = q => !!(q && q.jobs && q.jobs.length && (!q.finishedAt || Date.now() - Date.parse(q.finishedAt) < 10 * 60000));
 const active = q => !!(q && q.jobs.some(j => j.state === 'run' || j.state === 'wait'));
 const summary = q => ({ fresh: q.jobs.reduce((s, j) => s + (j.state === 'done' || j.state === 'stopped' ? (j.fresh || 0) : 0), 0), errors: q.jobs.filter(j => j.state === 'error') });
@@ -71,13 +150,17 @@ function tagChips({ inherited = [], selected = S.picked } = {}) {
 
 function pageTab() {
   const p = S.page;
-  if (!p.kind) return `<div class="empty">${esc(t('noVideoHere'))}<br><button class="link2" data-tab="list">${esc(t('goToList'))}</button></div>`;
+  if (!p.kind) return `<div class="empty">${esc(t('noVideoHere'))}<br><button class="link2" data-tab="list">${esc(t('goToList'))}</button>`
+    + `<br><button class="link2" data-act="openFeed">${ic('playlist', 'xs')}${esc(t('openPlaylistsFeed'))}</button></div>`;
+  if (p.kind === 'playlists') return playlistsTab();
   if (p.kind === 'video') {
     const v = S.db.videos[p.id];
     const dv = !v && S.db.deleted[p.id]; // видео в корзине: добавить его явно — значит вернуть на полку
-    // видео открыто внутри плейлиста — предложить весь плейлист (курс) отдельной кнопкой
+    // видео открыто внутри плейлиста — предложить весь плейлист (курс) отдельной кнопкой; плейлист уже на полке — так и сказать
     const pl = p.playlist;
-    const plBtn = pl ? `<button class="second" data-act="playlistOfVideo">${ic('playlist', 'xs')}<span>${esc(pl.title ? t('addWholePlaylist', pl.title) : t('addPlaylist'))}${pl.count ? ' · ' + esc(util.tn('nVideos', pl.count)) : ''}</span></button>` : '';
+    const plOn = pl && store.findSource(S.db, { kind: 'playlist', playlistId: pl.playlistId });
+    const plTxt = plOn ? t('playlistOnShelfBtn', pl.title || plOn.name) : pl && pl.title ? t('addWholePlaylist', pl.title) : t('addPlaylist');
+    const plBtn = pl ? `<button class="second" data-act="playlistOfVideo">${ic('playlist', 'xs')}<span>${esc(plTxt)}${pl.count && !plOn ? ' · ' + esc(util.tn('nVideos', pl.count)) : ''}</span></button>` : '';
     const ch = plBtn + (p.channelName ? `<button class="link2" data-act="channelOfVideo">${ic('channel', 'xs')}${esc(t('addWholeChannel', p.channelName))}</button>` : '');
     const head = `<div class="vid"><img src="https://i.ytimg.com/vi/${esc(p.id)}/mqdefault.jpg" alt=""><div><div class="t">${esc(v ? v.title : p.title)}</div>`
       + `<div class="s">${p.type === 'short' ? `<span class="vmark">${esc(t('shortMark'))}</span>` : ''}${esc(p.channelName || (v && v.channelName) || '')}${v && v.durationText ? ' · ' + esc(v.durationText) : ''}</div>`
@@ -100,7 +183,15 @@ function pageTab() {
     + (p.kind === 'channel' ? tabChips() : '')
     + `<div class="lbl">${esc(lbl)}</div>${tagChips({ inherited: src ? src.tags || [] : [] })}`
     + `<button class="primary" data-act="addPage" ${p.kind === 'channel' && !S.tabs.size ? 'disabled' : ''}>${esc(btn)}</button>`
+    + (channelPlaylistsTab(p) ? channelPlaylistsBtn() : '')
     + `<p class="note">${esc(p.fromVideo ? t('noteOpensTab') : t('noteScroll'))}</p>`;
+}
+// канал на вкладке «Плейлисты»: выбрать его плейлисты списком
+function channelPlaylistsBtn() {
+  const L = S.pls;
+  if (L && !L.loading && !L.items.length) return '';
+  const busy = !L || L.loading;
+  return `<button class="second" data-act="pickPlaylists" ${busy ? 'disabled' : ''}>${busy ? '<span class="spin"></span>' : ic('playlist', 'xs')}<span>${esc(busy ? t('plsLoading') : t('pickChannelPlaylists', L.items.length))}</span></button>`;
 }
 
 function itemLabel(it) {
@@ -136,7 +227,8 @@ function listTab() {
     + `<div id="parsedBox">${parsedHtml()}</div>`
     + `<div class="lbl">${esc(t('tagsForAll'))}</div>${tagChips()}`
     + `<button class="primary" id="addList" data-act="addList" ${n ? '' : 'disabled'}>${esc(n ? t('addN', n) : t('addWord'))}</button>`
-    + `<p class="note">${esc(t('noteList'))}</p>`;
+    + `<p class="note">${esc(t('noteList'))}</p>`
+    + `<button class="link2" data-act="openFeed">${ic('playlist', 'xs')}${esc(t('openPlaylistsFeed'))}</button>`;
 }
 
 function jobsView() {
@@ -186,7 +278,10 @@ function render() {
     + (S.tab === 'page' ? pageTab() : listTab());
   const ta = $('#links');
   const keep = ta ? { focus: document.activeElement === ta, s: ta.selectionStart, e: ta.selectionEnd, top: ta.scrollTop, h: ta.style.height } : null;
+  // список плейлистов перерисовывается при каждой отметке и при изменениях полки — прокрутку сохранить
+  const pls = $('.pls'), plsTop = pls ? pls.scrollTop : 0, pinTop = $('#pin').scrollTop;
   $('#pin').innerHTML = head + body;
+  if (pls && $('.pls')) { $('.pls').scrollTop = plsTop; $('#pin').scrollTop = pinTop; }
   const ta2 = $('#links');
   if (ta2 && keep) { ta2.style.height = keep.h; ta2.scrollTop = keep.top; if (keep.focus) { ta2.focus(); ta2.setSelectionRange(keep.s, keep.e); } }
   const nt = $('#newTag');
@@ -201,7 +296,11 @@ async function addItems(items) {
   S.jobs = true;
   S.last = null;
   S.picked.clear();
+  S.plSel.clear();
   render();
+}
+function addPlaylists() {
+  addItems((S.pls ? S.pls.items : []).filter(x => S.plSel.has(x.playlistId)).map(x => ({ ...links.playlist(x.playlistId), name: x.title || x.playlistId })));
 }
 function addPage() {
   const p = S.page;
@@ -244,6 +343,13 @@ $('#pin').addEventListener('click', async e => {
   }
   const ct = e.target.closest('[data-ctab]');
   if (ct) { const x = ct.dataset.ctab; S.tabs.has(x) ? S.tabs.delete(x) : S.tabs.add(x); render(); return; }
+  const pr = e.target.closest('[data-pl]');
+  if (pr) {
+    const id = pr.dataset.pl;
+    S.plSel.has(id) ? S.plSel.delete(id) : S.plSel.add(id);
+    render();
+    return;
+  }
   const tab = e.target.closest('[data-tab]');
   if (tab) { S.tab = tab.dataset.tab; render(); return; }
   const a = e.target.closest('[data-act]');
@@ -257,6 +363,16 @@ $('#pin').addEventListener('click', async e => {
     case 'newtag': S.newTag = true; render(); break;
     case 'addPage': addPage(); break;
     case 'addList': addList(); break;
+    case 'addPlaylists': addPlaylists(); break;
+    case 'openFeed': openPlaylistsFeed(); break;
+    case 'plAll': for (const x of S.pls.items) if (!plKnown(x)) S.plSel.add(x.playlistId); render(); break;
+    case 'plNone': S.plSel.clear(); render(); break;
+    case 'pickPlaylists':
+      S.page = { kind: 'playlists', url: S.page.url, back: S.page };
+      S.picked.clear();
+      render();
+      break;
+    case 'plBack': S.page = S.page.back; S.picked.clear(); render(); break;
     case 'stop': S.queue = await browser.runtime.sendMessage({ type: 'stopQueue' }); render(); break;
     case 'jobs': S.jobs = true; render(); break;
     // к форме: закончившуюся очередь убрать (её итог больше не нужен), идущая продолжается — над формой её ход
@@ -314,6 +430,8 @@ $('#pin').addEventListener('focusout', e => {
   let tab = null;
   try { tab = qs.get('tabId') ? await browser.tabs.get(+qs.get('tabId')) : (await browser.tabs.query({ active: true, currentWindow: true }))[0]; } catch { tab = null; }
   S.tabId = tab ? tab.id : null;
+  // адрес вкладки виден только у youtube.com (host_permissions): другую вкладку на «Плейлисты» не переводим
+  S.tabYT = !!(tab && tab.url && links.isYouTube(tab.url));
   S.page = await detectPage(tab);
   if (!S.page.kind) S.tab = 'list';
   initTabs();
@@ -323,6 +441,8 @@ $('#pin').addEventListener('focusout', e => {
   if (active(q)) S.queue = q;
   else if (showable(q)) { S.last = summary(q); browser.runtime.sendMessage({ type: 'clearQueue' }).catch(() => {}); }
   render();
+  // «Плейлисты» библиотеки или вкладка «Плейлисты» канала — список плейлистов страницы (догружается в content script)
+  if (S.page.kind === 'playlists' || channelPlaylistsTab(S.page)) loadPlaylists();
   browser.storage.onChanged.addListener((ch, area) => {
     if (area === 'session' && ch.queue) {
       const nq = ch.queue.newValue || null;

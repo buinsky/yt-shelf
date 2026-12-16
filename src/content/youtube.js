@@ -10,6 +10,7 @@
   browser.runtime.onMessage.addListener(msg => {
     if (!msg || !msg.type) return;
     if (msg.type === 'whatPage') return waitPageInfo();
+    if (msg.type === 'listPlaylists') return listPlaylists();
     if (msg.type === 'collect') { collect(msg); return Promise.resolve({ started: true }); }
     if (msg.type === 'stopCollect') { if (job && job.jobId === msg.jobId) job.stop = true; return Promise.resolve(true); }
   });
@@ -18,6 +19,30 @@
     let info = X.pageInfo();
     for (let i = 0; i < 20 && info.ready === false; i++) { await sleep(250); info = X.pageInfo(); }
     return info;
+  }
+
+  /* ---------- плейлисты страницы — для выбора в окне кнопки ---------- */
+  // «Плейлисты» библиотеки или вкладка «Плейлисты» канала. Первые карточки — до 5 с; длинный список догружается
+  // (до 25 с), пока число растёт; прокрутку страницы потом вернуть на место. more — догрузилось не всё
+  let plBusy = null;
+  function listPlaylists() {
+    if (!plBusy) plBusy = loadPlaylists().finally(() => { plBusy = null; });
+    return plBusy;
+  }
+  async function loadPlaylists() {
+    const t0 = Date.now(), y = window.scrollY;
+    while (!X.playlistsOnPage().length && Date.now() - t0 < 5000) await sleep(250);
+    let n = X.playlistsOnPage().length, still = 0, moved = false;
+    while (n && X.hasContinuation() && still < 6 && Date.now() - t0 < 25000) {
+      X.requestMore({ again: 2000 });
+      moved = true;
+      await sleep(600);
+      const m = X.playlistsOnPage().length;
+      still = m === n ? still + 1 : 0;
+      n = m;
+    }
+    if (moved) window.scrollTo(0, y);
+    return { items: X.playlistsOnPage(), more: X.hasContinuation() };
   }
 
   /* ---------- сбор всех видео прокруткой ---------- */

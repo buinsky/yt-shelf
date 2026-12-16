@@ -7,7 +7,8 @@ import { join, resolve } from 'node:path';
 
 export const FIREFOX = process.env.FIREFOX || 'C:/Program Files/Mozilla Firefox/firefox.exe';
 export const EXT_ID = '{51ad9ccc-cc36-4b3b-ad77-b1dbf9c095b6}';
-export const EXT_UUID = '5e1f0000-0000-4000-8000-000000000001';
+// YTS_EXT_UUID — uuid расширения в копии профиля (YTS_PROFILE): там он свой, записан в prefs.js при первой установке
+export const EXT_UUID = process.env.YTS_EXT_UUID || '5e1f0000-0000-4000-8000-000000000001';
 export const EXT_BASE = `moz-extension://${EXT_UUID}/`;
 // YTS_SRC — другая папка расширения (например, копия src, пока src правится: временное дополнение читает файлы с диска)
 export const SRC = process.env.YTS_SRC ? resolve(process.env.YTS_SRC) : resolve(import.meta.dirname, '..', 'src');
